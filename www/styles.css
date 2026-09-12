@@ -34,8 +34,12 @@ a { color: inherit; text-decoration: none; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, .import-button:focus-within { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
 
-.app-shell { width: min(100%, 600px); min-height: 100vh; min-height: 100dvh; margin: auto; overflow: hidden; background: var(--cream); }
-.app-header { position: sticky; z-index: 30; top: 0; min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; color: var(--paper); background: rgba(23, 23, 20, 0.97); border-bottom: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(12px); }
+.app-shell { width: min(100%, 600px); min-height: 100vh; min-height: 100dvh; margin: auto; overflow: hidden; background: var(--cream); padding-top: calc(70px + env(safe-area-inset-top)); padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
+
+/* ===== Tab 视图 ===== */
+.view { display: none; }
+.view.active { display: block; }
+.app-header { position: fixed; z-index: 30; top: 0; left: 0; right: 0; margin: 0 auto; width: min(100%, 600px); height: calc(70px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; color: var(--paper); background: rgba(23, 23, 20, 0.97); border-bottom: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(12px); }
 .brand-lockup { min-height: 44px; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; color: var(--ink); background: var(--yellow); border-radius: 50%; font: 900 20px "Lock Display", Impact, Haettenschweiler, sans-serif; transform: rotate(-8deg); box-shadow: 2px 2px 0 var(--red); }
 .brand-word { font: 900 19px/.9 "Lock Display", Impact, Haettenschweiler, sans-serif; letter-spacing: .1em; }
@@ -187,11 +191,12 @@ legend small { margin-left: 7px; color: var(--muted); font-size: 8px; letter-spa
 .netease-dot { width: 22px; height: 22px; display: grid; place-items: center; left: 8px; border-radius: 50%; color: var(--paper); background: var(--red); font-size: 11px; }
 .song-link-state { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--red); font-weight: 900; }
 .song-link-state.valid { color: #19744a; }
-.song-manual-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) 76px; gap: 6px; margin-top: 8px; }
+.song-manual-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) 64px; gap: 6px; margin-top: 8px; }
 .song-manual-grid input { min-height: 46px; padding-inline: 31px 8px; font-size: 12px; }
 .song-manual-grid .field-symbol { left: 9px; font-size: 12px; }
-.note-field { margin-top: 20px; }
-.note-field .field-symbol { top: 14px; transform: none; }
+.form-actions.inline-actions { margin: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.form-actions.inline-actions .save-button { width: 62px; height: 48px; }
+.form-actions.inline-actions .secondary { width: 48px; height: 48px; }
 textarea { min-height: 82px; resize: vertical; padding-top: 12px; font-size: 15px; line-height: 1.5; }
 .form-actions { min-height: 52px; display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 14px; }
 .form-actions p { flex: 1; margin: 0; color: var(--red); font-size: 10px; font-weight: 900; }
@@ -244,11 +249,12 @@ textarea { min-height: 82px; resize: vertical; padding-top: 12px; font-size: 15p
 .import-button { background: var(--paper); }
 .data-dock small { font-size: 7px; letter-spacing: .12em; }
 .import-button input { position: absolute; width: 1px; height: 1px; margin: -1px; opacity: 0; clip-path: inset(50%); }
-.bottom-nav { position: sticky; z-index: 28; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); min-height: calc(65px + env(safe-area-inset-bottom)); padding: 8px 18px calc(8px + env(safe-area-inset-bottom)); color: var(--paper); background: rgba(23,23,20,.97); border-top: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(12px); }
-.bottom-nav a { min-height: 48px; display: grid; place-items: center; align-content: center; gap: 2px; color: #d0cabf; }
-.bottom-nav a > span { font: 900 23px "Lock Display", Impact, Haettenschweiler, sans-serif; }
+.bottom-nav { position: fixed; z-index: 28; left: 0; right: 0; bottom: 0; margin: 0 auto; width: min(100%, 600px); display: grid; grid-template-columns: repeat(4, 1fr); min-height: calc(65px + env(safe-area-inset-bottom)); padding: 8px 18px calc(8px + env(safe-area-inset-bottom)); color: var(--paper); background: rgba(23,23,20,.97); border-top: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(12px); }
+.bottom-nav button { margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.bottom-nav .nav-item { min-height: 48px; display: grid; place-items: center; align-content: center; gap: 2px; color: #d0cabf; }
+.bottom-nav .nav-item > span { font: 900 23px "Lock Display", Impact, Haettenschweiler, sans-serif; }
 .bottom-nav small { font-size: 8px; font-weight: 900; }
-.bottom-nav .nav-log { width: 62px; min-height: 62px; justify-self: center; margin-top: -18px; border: 3px solid var(--ink); border-radius: 50%; color: var(--ink); background: var(--yellow); box-shadow: 3px 3px 0 var(--red); }
+.bottom-nav .nav-item.active { color: var(--yellow); }
 
 .custom-skill-dialog { width: min(calc(100% - 34px), 400px); border: 3px solid var(--ink); padding: 28px 20px 22px; color: var(--ink); background: var(--paper); box-shadow: 8px 8px 0 var(--red); }
 .custom-skill-dialog::backdrop { background: rgba(0,0,0,.68); }
@@ -278,8 +284,9 @@ textarea { min-height: 82px; resize: vertical; padding-top: 12px; font-size: 15p
 }
 
 @media (min-width: 601px) {
-  body { padding: 24px 0; }
-  .app-shell { border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--red); }
+  /* 宽屏下不再给 body 加内边距：顶栏/底栏是 fixed（贴视口），若把外壳整体下推就会露出空隙。
+     边框改用 outline（不参与布局），避免 3px 边框再把内容下移。 */
+  .app-shell { outline: 3px solid var(--ink); outline-offset: -3px; box-shadow: 10px 10px 0 var(--red); }
 }
 
 @media (max-width: 380px) {
@@ -294,8 +301,10 @@ textarea { min-height: 82px; resize: vertical; padding-top: 12px; font-size: 15p
   .calendar-nav button { width: 44px; }
   .field-grid { grid-template-columns: 1fr; }
   .song-manual-grid { grid-template-columns: 1fr 1fr; }
-  .song-manual-grid .bpm-field { grid-column: 1 / -1; }
+  .form-actions.inline-actions { grid-column: 1 / -1; flex-direction: row; }
+  .form-actions.inline-actions .save-button { width: 62px; }
 }
+.form-message-inline { margin: 12px 0 0; color: var(--red); font-size: 10px; font-weight: 900; }
 
 /* ===== 相册（照片画廊） ===== */
 .gallery-section { padding: 30px 16px 34px; background: var(--cream); scroll-margin-top: 76px; }

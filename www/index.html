@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#171714" />
     <meta name="description" content="LOCK IN：手机里的 Locking 练习日历。" />
     <link rel="icon" href="./lock-in-icon.png" type="image/png" />
-    <link rel="stylesheet" href="./styles.css?v=17" />
+    <link rel="stylesheet" href="./styles.css?v=20" />
     <title>LOCK IN｜Locking 练习日历</title>
   </head>
   <body>
@@ -17,12 +17,13 @@
           <span class="brand-word">LOCK IN</span>
         </a>
         <div class="header-actions">
-          <a class="icon-button ghost" href="#calendar" aria-label="打开练习日历" title="练习日历">
+          <a class="icon-button ghost" href="#calendar" data-view-target="calendar" aria-label="打开练习日历" title="练习日历">
             <span aria-hidden="true">▦</span>
           </a>
         </div>
       </header>
 
+      <div class="view active" data-view="calendar">
       <section class="hero-dashboard" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow">LOCKING PRACTICE</p>
@@ -79,12 +80,11 @@
         <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="月练习日历"></div>
         <div class="calendar-detail" id="calendarDetail" aria-live="polite"></div>
       </section>
+      </div>
 
+      <div class="view" data-view="record">
       <section class="record-section" id="log" aria-labelledby="record-title">
-        <div class="record-heading">
-          <h2 id="record-title"><span aria-hidden="true">＋</span><span class="sr-only">记录练习</span></h2>
-          <span id="editBadge" class="edit-badge" hidden>EDIT</span>
-        </div>
+        <h2 id="record-title" class="sr-only">记录练习</h2>
 
         <form id="practiceForm" class="practice-form">
           <div class="field-grid">
@@ -147,41 +147,23 @@
                 <span class="sr-only">歌手</span>
                 <input id="songArtist" name="songArtist" type="text" maxlength="120" aria-label="歌手" placeholder="歌手" autocomplete="off" />
               </label>
-              <label class="icon-field bpm-field">
-                <span class="field-symbol" aria-hidden="true">♩</span>
-                <span class="sr-only">BPM</span>
-                <input id="songBpm" name="songBpm" type="number" inputmode="numeric" min="40" max="240" aria-label="BPM" placeholder="BPM" />
-              </label>
+              <div class="form-actions inline-actions">
+                <button id="cancelEdit" class="action-button secondary" type="button" aria-label="取消编辑" title="取消编辑" hidden>
+                  <span aria-hidden="true">×</span>
+                </button>
+                <button id="saveButton" class="action-button save-button" type="submit" aria-label="保存练习" title="保存练习">
+                  <span aria-hidden="true">✓</span>
+                </button>
+              </div>
             </div>
           </fieldset>
 
-          <label class="icon-field note-field">
-            <span class="field-symbol" aria-hidden="true">✎</span>
-            <span class="sr-only">练习笔记</span>
-            <textarea id="note" name="note" maxlength="300" aria-label="练习笔记" placeholder="今天抓住了什么？"></textarea>
-          </label>
-
-          <div class="form-actions">
-            <p id="formMessage" role="status" aria-live="polite"></p>
-            <button id="cancelEdit" class="action-button secondary" type="button" aria-label="取消编辑" title="取消编辑" hidden>
-              <span aria-hidden="true">×</span>
-            </button>
-            <button id="saveButton" class="action-button save-button" type="submit" aria-label="保存练习" title="保存练习">
-              <span aria-hidden="true">✓</span>
-            </button>
-          </div>
-        </form>
+          <p id="formMessage" class="form-message-inline" role="status" aria-live="polite"></p>
+          </form>
       </section>
+      </div>
 
-      <section class="history-section" id="history" aria-labelledby="history-title">
-        <div class="section-title-row">
-          <h2 id="history-title"><span aria-hidden="true">⌁</span><span class="sr-only">练习轨迹</span></h2>
-          <span class="section-kicker">SESSIONS</span>
-        </div>
-        <div class="filter-row" id="filterRow" role="group" aria-label="筛选练习记录"></div>
-        <div id="historyList" class="history-list" aria-live="polite"></div>
-      </section>
-
+      <div class="view" data-view="gallery">
       <section class="gallery-section" id="gallery" aria-labelledby="gallery-title">
         <div class="section-title-row">
           <h2 id="gallery-title"><span aria-hidden="true">●</span><span class="sr-only">相册</span></h2>
@@ -198,6 +180,17 @@
         <div id="galleryGrid" class="gallery-grid" aria-live="polite"></div>
         <p id="galleryEmpty" class="gallery-empty" hidden>还没有照片，拍一张或从相册选一张吧。</p>
       </section>
+      </div>
+
+      <div class="view" data-view="history">
+      <section class="history-section" id="history" aria-labelledby="history-title">
+        <div class="section-title-row">
+          <h2 id="history-title"><span aria-hidden="true">⌁</span><span class="sr-only">练习轨迹</span></h2>
+          <span class="section-kicker">SESSIONS</span>
+        </div>
+        <div class="filter-row" id="filterRow" role="group" aria-label="筛选练习记录"></div>
+        <div id="historyList" class="history-list" aria-live="polite"></div>
+      </section>
 
       <section class="data-dock" aria-label="数据备份">
         <span class="data-mark" aria-hidden="true">L!</span>
@@ -209,12 +202,13 @@
           <input id="importInput" type="file" accept="application/json" />
         </label>
       </section>
+      </div>
 
       <nav class="bottom-nav" aria-label="页面快捷导航">
-        <a href="#calendar" aria-label="练习日历"><span aria-hidden="true">▦</span><small>日历</small></a>
-        <a class="nav-log" href="#log" aria-label="记录练习"><span aria-hidden="true">＋</span><small>记录</small></a>
-        <a href="#gallery" aria-label="相册"><span aria-hidden="true">●</span><small>相册</small></a>
-        <a href="#history" aria-label="练习轨迹"><span aria-hidden="true">⌁</span><small>轨迹</small></a>
+        <button type="button" class="nav-item" data-view-target="calendar" aria-label="日历"><span aria-hidden="true">▦</span><small>日历</small></button>
+        <button type="button" class="nav-item" data-view-target="record" aria-label="记录练习"><span aria-hidden="true">＋</span><small>记录</small></button>
+        <button type="button" class="nav-item" data-view-target="gallery" aria-label="相册"><span aria-hidden="true">●</span><small>相册</small></button>
+        <button type="button" class="nav-item" data-view-target="history" aria-label="练习轨迹"><span aria-hidden="true">⌁</span><small>轨迹</small></button>
       </nav>
     </main>
 
@@ -251,6 +245,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="./vendor/gsap.min.js"></script>
     <script src="./vendor/ScrollTrigger.min.js"></script>
-    <script src="./app.js?v=17"></script>
+    <script src="./app.js?v=20"></script>
   </body>
 </html>

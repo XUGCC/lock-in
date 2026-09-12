@@ -25,10 +25,12 @@ const ALL_FILTER = "__all__";
 
 const dateInput = document.querySelector("#practiceDate");
 const durationInput = document.querySelector("#duration");
-const noteInput = document.querySelector("#note");
+// 笔记输入框已移除（UI 精简），以空值对象代替以保持其余逻辑不崩
+const noteInput = { value: "" };
 const songTitleInput = document.querySelector("#songTitle");
 const songArtistInput = document.querySelector("#songArtist");
-const songBpmInput = document.querySelector("#songBpm");
+// BPM 手动输入框已移除（位置让给保存按钮），以空值对象代替
+const songBpmInput = { value: "" };
 const songUrlInput = document.querySelector("#songUrl");
 const songLinkState = document.querySelector("#songLinkState");
 const songPreview = document.querySelector("#songPreview");
@@ -45,7 +47,8 @@ const filterRow = document.querySelector("#filterRow");
 const formMessage = document.querySelector("#formMessage");
 const calendarGrid = document.querySelector("#calendarGrid");
 const calendarDetail = document.querySelector("#calendarDetail");
-const editBadge = document.querySelector("#editBadge");
+// EDIT 徽章已移除，以空值对象代替以保持编辑状态逻辑不崩
+const editBadge = { hidden: true };
 const cancelEditButton = document.querySelector("#cancelEdit");
 const saveButton = document.querySelector("#saveButton");
 const customSkillDialog = document.querySelector("#customSkillDialog");
@@ -663,7 +666,7 @@ function renderFilters() {
 function renderHistory() {
   const visible = activeFilter === ALL_FILTER ? records : records.filter((record) => record.skills.includes(activeFilter));
   if (!visible.length) {
-    historyList.innerHTML = '<div class="empty-history"><span aria-hidden="true">◎</span><strong>DROP YOUR FIRST BEAT</strong><a href="#log" aria-label="记录第一次练习">＋</a></div>';
+    historyList.innerHTML = '<div class="empty-history"><span aria-hidden="true">◎</span><strong>DROP YOUR FIRST BEAT</strong><a href="#log" data-view-target="record" aria-label="记录第一次练习">＋</a></div>';
     window.requestAnimationFrame(refreshSongMotions);
     return;
   }
@@ -746,7 +749,7 @@ function beginEdit(id) {
   loadSongIntoForm(record.date);
   renderCalendar();
   renderCalendarDetail();
-  document.querySelector("#log").scrollIntoView({ behavior: "smooth", block: "start" });
+  switchView("record");
   showToast("✎ EDIT");
 }
 
@@ -755,7 +758,7 @@ function startNewRecord(date = localDate()) {
   dateInput.value = date;
   loadSongIntoForm(date);
   selectedCalendarDate = date;
-  document.querySelector("#log").scrollIntoView({ behavior: "smooth", block: "start" });
+  switchView("record");
 }
 
 function removeRecord(id) {
@@ -1216,7 +1219,6 @@ document.querySelector("#closeCustomSkill").addEventListener("click", () => cust
 songUrlInput.addEventListener("input", scheduleSongLookup);
 songTitleInput.addEventListener("input", () => renderSongPreview("auto", "✎ 可手动修正"));
 songArtistInput.addEventListener("input", () => renderSongPreview("auto", "✎ 可手动修正"));
-songBpmInput.addEventListener("input", () => renderSongPreview("auto", songLookupStatus.textContent));
 dateInput.addEventListener("change", () => loadSongIntoForm(dateInput.value));
 cancelEditButton.addEventListener("click", () => resetFormState());
 
@@ -1361,9 +1363,50 @@ document.querySelector("#importInput").addEventListener("change", async (event) 
   }
 });
 
+const viewEls = document.querySelectorAll(".view");
+const navItems = document.querySelectorAll(".nav-item");
+const VIEW_MAP = { calendar: "calendar", record: "record", gallery: "gallery", history: "history" };
+
+// 切换底部导航对应的视图（不刷新页面）
+function switchView(name) {
+  const target = VIEW_MAP[name] || "calendar";
+  let switched = false;
+  viewEls.forEach((el) => {
+    const isActive = el.dataset.view === target;
+    el.classList.toggle("active", isActive);
+    if (isActive) switched = true;
+  });
+  navItems.forEach((item) => item.classList.toggle("active", item.dataset.viewTarget === target));
+  // 视图切换后滚动到顶部并刷新 ScrollTrigger（hidden 布局无法触发的动画重新计算）
+  window.scrollTo({ top: 0, behavior: "auto" });
+  refreshMotionLayout();
+  window.requestAnimationFrame(refreshSongMotions);
+  return switched ? target : null;
+}
+
 document.querySelector(".bottom-nav").addEventListener("click", (event) => {
-  const link = event.target.closest("a");
-  if (link) animatePress(link);
+  const button = event.target.closest("[data-view-target]");
+  if (!button) return;
+  animatePress(button);
+  switchView(button.dataset.viewTarget);
+});
+
+// 顶部品牌栏里的日历快捷键
+document.querySelector('.header-actions [data-view-target="calendar"]').addEventListener("click", (event) => {
+  event.preventDefault();
+  animatePress(event.currentTarget);
+  switchView("calendar");
+});
+
+// 全局兜底：任何带 data-view-target 的元素（如轨迹空态里的"＋"）点击都切换到对应视图
+document.addEventListener("click", (event) => {
+  const control = event.target.closest("[data-view-target]");
+  if (!control) return;
+  const alreadyHandled = control.closest(".bottom-nav") || control.closest(".header-actions");
+  if (alreadyHandled) return;
+  if (control.tagName === "A") event.preventDefault();
+  animatePress(control);
+  switchView(control.dataset.viewTarget);
 });
 
 document.querySelector(".data-dock").addEventListener("click", (event) => {
@@ -1376,9 +1419,13 @@ const PHOTOS_KEY = "lock-in-photos-v1";
 const PHOTOS_DIR = "photos";
 
 const _cap = window.Capacitor;
-const cameraPlugin = _cap.Plugins.Camera;
-const filesystemPlugin = _cap.Plugins.Filesystem;
-const mediaStoreSaver = _cap.Plugins.MediaStoreSaver;
+// 桌面浏览器调试时的 Capacitor 兼容保护：原生插件不存在时优雅降级，
+// 仅影响相册（拍照/文件/存相册）功能，其余界面可正常预览与编辑。
+const nativeCap = _cap && _cap.Plugins ? _cap.Plugins : {};
+const cameraPlugin = nativeCap.Camera;
+const filesystemPlugin = nativeCap.Filesystem;
+const mediaStoreSaver = nativeCap.MediaStoreSaver;
+const isNativeEnv = Boolean(_cap && _cap.isNativePlatform && _cap.isNativePlatform());
 
 const photoGridEl = document.querySelector("#galleryGrid");
 const photoEmptyEl = document.querySelector("#galleryEmpty");
@@ -1402,6 +1449,7 @@ function savePhotos() {
 }
 
 function photoSrc(record) {
+  if (!filesystemPlugin || !_cap) return Promise.resolve("");
   return filesystemPlugin.getUri({ path: record.path, directory: "DATA" })
     .then((res) => _cap.convertFileSrc(res.uri))
     .catch(() => "");
@@ -1434,6 +1482,10 @@ function openPhotoPreview(record) {
 }
 
 async function ingestPhoto(source) {
+  if (!cameraPlugin || !filesystemPlugin) {
+    showToast("! 拍照功能需在 Android 上使用");
+    return;
+  }
   console.log("[gallery] ingest start, source=", source);
   try {
     const photo = await cameraPlugin.getPhoto({
@@ -1468,7 +1520,8 @@ async function ingestPhoto(source) {
 }
 
 async function savePhotoToGallery() {
-  if (!previewingPhoto || !mediaStoreSaver) { showToast("! 暂不支持"); return; }
+  if (!filesystemPlugin || !mediaStoreSaver) { showToast("! 暂不支持"); return; }
+  if (!previewingPhoto) return;
   try {
     const file = await filesystemPlugin.readFile({ path: previewingPhoto.path, directory: "DATA" });
     const name = previewingPhoto.path.split("/").pop();
@@ -1481,6 +1534,7 @@ async function savePhotoToGallery() {
 
 async function deletePhoto() {
   if (!previewingPhoto) return;
+  if (!filesystemPlugin) { photos = []; previewingPhoto = null; photoPreviewDialogEl.close(); renderPhotoGrid(); return; }
   try { await filesystemPlugin.deleteFile({ path: previewingPhoto.path, directory: "DATA" }); } catch { /* 已删 */ }
   photos = photos.filter((p) => p.id !== previewingPhoto.id);
   savePhotos();
@@ -1506,3 +1560,6 @@ initMotionSystem();
 
 bindGalleryControls();
 renderPhotoGrid();
+
+// 初始化时选中"日历"视图（同步底部导航高亮）
+switchView("calendar");
