@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">LOCK IN 四大核心交互舞台总览</title>
+  <desc id="desc">展示 LOCK IN 的四个核心页面：3D SL-1200 黑胶与月历、80s Boombox 鼓机与可撕 3D 全息盲盒、自制卡片工作台与极速打卡、3D 元素 CD 展台与轨迹。</desc>
+
+  <defs>
+    <linearGradient id="cdShine" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5CE6FF"/>
+      <stop offset="50%" stop-color="#F5CA45"/>
+      <stop offset="100%" stop-color="#FF7AE6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Self-contained cream record-sleeve canvas -->
+  <rect width="1200" height="520" rx="24" fill="#F2EAD4"/>
+  <rect x="16" y="16" width="1168" height="488" rx="14" fill="none" stroke="#171714" stroke-width="3"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <!-- Board header -->
+    <text x="48" y="68" fill="#171714" font-family="Impact, 'Arial Black', sans-serif" font-size="40" letter-spacing="1">FOUR 3D STAGES · ONE MOBILE FLOW</text>
+    <text x="1152" y="64" text-anchor="end" fill="#E5482F" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="900">4-TAB ARCHITECTURE</text>
+    <line x1="48" y1="84" x2="1152" y2="84" stroke="#171714" stroke-width="2.5"/>
+
+    <!-- CARD 01: 黑胶 & 月历 -->
+    <g transform="translate(48 106)">
+      <rect x="5" y="5" width="538" height="178" fill="#171714"/>
+      <rect width="538" height="178" fill="#FFF9EB" stroke="#171714" stroke-width="3"/>
+      <!-- Mini dark cobalt stage swatch -->
+      <rect x="16" y="16" width="136" height="146" fill="#1E2D73" stroke="#171714" stroke-width="2.5"/>
+      <circle cx="84" cy="84" r="46" fill="#E5482F"/>
+      <circle cx="84" cy="84" r="40" fill="#171714"/>
+      <circle cx="84" cy="84" r="28" fill="none" stroke="#42423B" stroke-width="3"/>
+      <circle cx="84" cy="84" r="14" fill="#F5CA45"/>
+      <path d="M128 46 Q126 86 106 104" fill="none" stroke="#FFF9EB" stroke-width="4" stroke-linecap="round"/>
+      <text x="84" y="150" text-anchor="middle" fill="#F5CA45" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="900">SL-1200</text>
+      <!-- Copy -->
+      <text x="174" y="44" fill="#30449E" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">01 / 黑胶首屏 &amp; 月历</text>
+      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">3D 黑胶唱盘 · 底部抽屉日历</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">轻点启停、手指搓碟交互，联动动态</text>
+      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">条带背景；点日期弹抽屉看曲目记录。</text>
+    </g>
+
+    <!-- CARD 02: 节拍 & 3D 盲盒 -->
+    <g transform="translate(614 106)">
+      <rect x="5" y="5" width="538" height="178" fill="#171714"/>
+      <rect width="538" height="178" fill="#FFF9EB" stroke="#171714" stroke-width="3"/>
+      <!-- Mini obsidian beat + pack swatch -->
+      <rect x="16" y="16" width="136" height="146" fill="#131620" stroke="#171714" stroke-width="2.5"/>
+      <!-- Boombox icon -->
+      <rect x="28" y="42" width="112" height="62" rx="6" fill="#E8DFC8" stroke="#171714" stroke-width="2.5"/>
+      <circle cx="52" cy="76" r="18" fill="#171714" stroke="#F5CA45" stroke-width="3"/>
+      <circle cx="52" cy="76" r="6" fill="#E5482F"/>
+      <circle cx="116" cy="76" r="18" fill="#171714" stroke="#F5CA45" stroke-width="3"/>
+      <circle cx="116" cy="76" r="6" fill="#E5482F"/>
+      <rect x="74" y="62" width="20" height="28" fill="#171714"/>
+      <rect x="77" y="66" width="14" height="8" fill="#E5482F"/>
+      <text x="84" y="150" text-anchor="middle" fill="#F5CA45" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="900">FUNK LAB</text>
+      <!-- Copy -->
+      <text x="174" y="44" fill="#E5482F" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">02 / 鼓机 &amp; 全息盲盒</text>
+      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">80s 鼓机 · 可撕 3D 元素卡包</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">4 套 Funk 鼓型与计时器；横滑撕开</text>
+      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">镀铝盲盒，等概率抽 3 卡带入打卡。</text>
+    </g>
+
+    <!-- CARD 03: 自制卡片工作台 & 打卡 -->
+    <g transform="translate(48 308)">
+      <rect x="5" y="5" width="538" height="178" fill="#171714"/>
+      <rect width="538" height="178" fill="#FFF9EB" stroke="#171714" stroke-width="3"/>
+      <!-- Mini custom card studio swatch -->
+      <rect x="16" y="16" width="136" height="146" fill="#0E1324" stroke="#171714" stroke-width="2.5"/>
+      <rect x="46" y="28" width="76" height="102" rx="8" fill="#F5CA45" stroke="#FFF9EB" stroke-width="2.5"/>
+      <rect x="53" y="35" width="62" height="54" rx="4" fill="#30449E"/>
+      <circle cx="84" cy="62" r="16" fill="#E5482F" stroke="#FFF9EB" stroke-width="2"/>
+      <circle cx="78" cy="60" r="2.5" fill="#171714"/>
+      <circle cx="90" cy="60" r="2.5" fill="#171714"/>
+      <rect x="53" y="95" width="62" height="28" rx="3" fill="#FFF9EB"/>
+      <text x="84" y="150" text-anchor="middle" fill="#F5CA45" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="900">CRAFT</text>
+      <!-- Copy -->
+      <text x="174" y="44" fill="#E5482F" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">03 / 制卡工作台 &amp; 打卡</text>
+      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">自由组合卡面 · 极速单屏记录</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">16 套卡体 / 卡面 / 3D 精灵自由混搭</text>
+      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">+ 一键随机，实时入池并同步打卡。</text>
+    </g>
+
+    <!-- CARD 04: 3D 元素 CD & 轨迹 -->
+    <g transform="translate(614 308)">
+      <rect x="5" y="5" width="538" height="178" fill="#171714"/>
+      <rect width="538" height="178" fill="#FFF9EB" stroke="#171714" stroke-width="3"/>
+      <!-- Mini 3D CD archive swatch -->
+      <rect x="16" y="16" width="136" height="146" fill="#171D40" stroke="#171714" stroke-width="2.5"/>
+      <!-- Jewel case + spinning holo CD -->
+      <circle cx="106" cy="84" r="34" fill="url(#cdShine)" stroke="#171714" stroke-width="2.5"/>
+      <circle cx="106" cy="84" r="10" fill="#171D40" stroke="#FFF9EB" stroke-width="2"/>
+      <rect x="30" y="46" width="66" height="76" rx="4" fill="#FFF9EB" stroke="#171714" stroke-width="2.5"/>
+      <rect x="38" y="54" width="50" height="32" fill="#E5482F"/>
+      <text x="63" y="75" text-anchor="middle" fill="#FFF9EB" font-family="Impact, sans-serif" font-size="14" letter-spacing="0.5">RANK S</text>
+      <text x="84" y="150" text-anchor="middle" fill="#F5CA45" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="900">SKILL CD</text>
+      <!-- Copy -->
+      <text x="174" y="44" fill="#30449E" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">04 / 元素 3D CD &amp; 轨迹</text>
+      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">点选切碟评级 · 完整历史备份</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">点击动作切换专属旋转 3D CD，查看</text>
+      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">累计时长、S-NEW 评级与 JSON 备份。</text>
+    </g>
+  </g>
+</svg>
