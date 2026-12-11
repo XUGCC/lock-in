@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="#安装与构建-apk"><img alt="Version 3.8.0" src="https://img.shields.io/badge/version-3.8.0-E5482F?style=flat-square"></a>
+  <a href="#安装与构建-apk"><img alt="Version 3.8.1" src="https://img.shields.io/badge/version-3.8.1-E5482F?style=flat-square"></a>
   <a href="#安装与构建-apk"><img alt="Android 6.0+" src="https://img.shields.io/badge/Android-6.0%2B-30449E?style=flat-square&logo=android&logoColor=FFF9EB"></a>
   <img alt="Capacitor 7" src="https://img.shields.io/badge/Capacitor-7-171714?style=flat-square&logo=capacitor&logoColor=FFF9EB">
   <img alt="Three.js 3D" src="https://img.shields.io/badge/Three.js-3D_Stages-F5CA45?style=flat-square&labelColor=171714">
