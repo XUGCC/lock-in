@@ -30,7 +30,113 @@ export const PRESET_META = {
   freestyle:        { frameLabel: '黑金秘藏', windowLabel: '幻彩星穹', modelLabel: '即兴星芒' },
 };
 
+// 8 个新增 Funk 主题 3D 精灵模型（与原 16 套同管线 SDF 渲染，完整支持实时眼神追踪与眨眼）
+export const EXTRA_MODELS = [
+  {
+    id: 'funk-vinyl',
+    label: '黑胶小碟',
+    character: {
+      image: 'assets/characters/funk-vinyl.png',
+      rigged: true,
+      eyeLeft: { x: 41.0, y: 46.5, size: 7.4 },
+      eyeRight: { x: 54.0, y: 46.5, size: 7.4 },
+      mouth: { x: 47.8, y: 55.2, width: 6.8 },
+    },
+  },
+  {
+    id: 'funk-disco',
+    label: '迪斯科球',
+    character: {
+      image: 'assets/characters/funk-disco.png',
+      rigged: true,
+      eyeLeft: { x: 39.0, y: 48.5, size: 7.8 },
+      eyeRight: { x: 55.0, y: 48.5, size: 7.8 },
+      mouth: { x: 47.2, y: 57.5, width: 7.2 },
+    },
+  },
+  {
+    id: 'funk-afro',
+    label: '爆炸头宝',
+    character: {
+      image: 'assets/characters/funk-afro.png',
+      rigged: true,
+      eyeLeft: { x: 40.5, y: 53.5, size: 7.2 },
+      eyeRight: { x: 54.0, y: 53.5, size: 7.2 },
+      mouth: { x: 47.5, y: 61.5, width: 6.6 },
+    },
+  },
+  {
+    id: 'funk-cassette',
+    label: '磁带小子',
+    character: {
+      image: 'assets/characters/funk-cassette.png',
+      rigged: true,
+      eyeLeft: { x: 35.8, y: 44.5, size: 7.6 },
+      eyeRight: { x: 60.2, y: 45.2, size: 7.6 },
+      mouth: { x: 48.0, y: 56.5, width: 7.4 },
+    },
+  },
+  {
+    id: 'funk-boombox',
+    label: '录音机宝',
+    character: {
+      image: 'assets/characters/funk-boombox.png',
+      rigged: true,
+      eyeLeft: { x: 42.5, y: 48.5, size: 6.4 },
+      eyeRight: { x: 52.5, y: 48.5, size: 6.4 },
+      mouth: { x: 47.8, y: 56.8, width: 6.4 },
+    },
+  },
+  {
+    id: 'funk-hat',
+    label: 'Locking帽',
+    character: {
+      image: 'assets/characters/funk-hat.png',
+      rigged: true,
+      eyeLeft: { x: 39.0, y: 43.0, size: 7.6 },
+      eyeRight: { x: 55.0, y: 43.0, size: 7.6 },
+      mouth: { x: 47.2, y: 51.5, width: 7.0 },
+    },
+  },
+  {
+    id: 'funk-mic',
+    label: '复古话筒',
+    character: {
+      image: 'assets/characters/funk-mic.png',
+      rigged: true,
+      eyeLeft: { x: 41.5, y: 36.5, size: 7.0 },
+      eyeRight: { x: 54.5, y: 36.5, size: 7.0 },
+      mouth: { x: 48.2, y: 44.5, width: 6.4 },
+    },
+  },
+  {
+    id: 'funk-shades',
+    label: '迪斯科镜',
+    character: {
+      image: 'assets/characters/funk-shades.png',
+      rigged: true,
+      eyeLeft: { x: 31.5, y: 47.0, size: 8.0 },
+      eyeRight: { x: 60.5, y: 47.5, size: 8.0 },
+      mouth: { x: 46.8, y: 56.5, width: 6.8 },
+    },
+  },
+];
+
+export const ALL_MODELS = [
+  ...EXTRA_MODELS,
+  ...CARD_POOL.map((c) => ({
+    id: c.id,
+    label: PRESET_META[c.id]?.modelLabel || c.name,
+    character: c.character,
+  })),
+];
+
 const POOL_MAP = new Map(CARD_POOL.map((c) => [c.id, c]));
+const MODEL_MAP = new Map(ALL_MODELS.map((m) => [m.id, m]));
+
+export function getModelById(id, fallbackId = 'lock') {
+  return MODEL_MAP.get(id) || MODEL_MAP.get(fallbackId) || ALL_MODELS[0];
+}
 
 export function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>'"]/g, (ch) => ({
@@ -70,7 +176,7 @@ export function loadCustomCardConfigs() {
         trait: cleanText(item.trait, 36) || '自制元素 · Custom Move',
         frameId: POOL_MAP.has(item.frameId) ? item.frameId : 'lock',
         windowId: POOL_MAP.has(item.windowId) ? item.windowId : 'lock',
-        modelId: POOL_MAP.has(item.modelId) ? item.modelId : 'lock',
+        modelId: MODEL_MAP.has(item.modelId) ? item.modelId : 'lock',
         createdAt: item.createdAt || new Date().toISOString(),
       });
       if (out.length >= CUSTOM_CARD_LIMIT) break;
@@ -100,7 +206,7 @@ export function loadCustomSkillNames() {
 export function materializeCustomCard(cfg, index = 0) {
   const frameSrc = getPresetById(cfg.frameId, 'lock');
   const windowSrc = getPresetById(cfg.windowId, 'lock');
-  const modelSrc = getPresetById(cfg.modelId, 'lock');
+  const modelSrc = getModelById(cfg.modelId, 'lock');
 
   return {
     id: cfg.id || `custom-${index + 1}`,

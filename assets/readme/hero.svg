@@ -49,7 +49,7 @@
     <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
       <!-- Top Swiss editorial masthead -->
       <text x="54" y="60" fill="#FFF9EB" opacity="0.86" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.5">NO.01 // LOCKING ARCHIVE</text>
-      <text x="680" y="60" text-anchor="end" fill="#F5CA45" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1">33⅓ · v3.6</text>
+      <text x="680" y="60" text-anchor="end" fill="#F5CA45" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1">33⅓ · v3.8</text>
       <line x1="54" y1="74" x2="680" y2="74" stroke="#FFF9EB" stroke-opacity="0.28" stroke-width="2"/>
 
       <!-- Hero display title -->

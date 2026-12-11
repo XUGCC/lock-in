@@ -40,17 +40,11 @@ const dateInput = document.querySelector("#practiceDate");
 const durationInput = document.querySelector("#duration");
 const durationPresets = document.querySelector("#durationPresets");
 const noteInput = document.querySelector("#practiceNote");
-const songTitleInput = document.querySelector("#songTitle");
-const songArtistInput = document.querySelector("#songArtist");
-const songBpmInput = document.querySelector("#songBpm");
-const songUrlInput = document.querySelector("#songUrl");
-const songLinkState = document.querySelector("#songLinkState");
-const songPreview = document.querySelector("#songPreview");
-const songCover = document.querySelector("#songCover");
-const songPreviewTitle = document.querySelector("#songPreviewTitle");
-const songLookupStatus = document.querySelector("#songLookupStatus");
-const songExpandArea = document.querySelector("#songExpandArea");
-const toggleSongDrawerBtn = document.querySelector("#toggleSongDrawer");
+const sessionBpmInput = document.querySelector("#sessionBpm");
+const recordBpmRow = document.querySelector("#recordBpmRow");
+const focusPicker = document.querySelector("#focusPicker");
+const quickNoteTags = document.querySelector("#quickNoteTags");
+const skillCountHint = document.querySelector("#skillCountHint");
 const form = document.querySelector("#practiceForm");
 const skillPicker = document.querySelector("#skillPicker");
 const energyPicker = document.querySelector("#energyPicker");
@@ -98,6 +92,7 @@ let dailySongs = loadDailySongs();
 
 let selectedSkills = new Set(["Lock", "Groove"]);
 let selectedEnergy = 4;
+let selectedFocus = "基本功";
 let activeFilter = ALL_FILTER;
 let selectedCalendarDate = localDate();
 let calendarCursor = monthStart(new Date());
@@ -315,6 +310,7 @@ function normalizeRecord(r) {
   return {
     ...r,
     skills: [...new Set(r.skills.map(cleanSkillName).filter(Boolean))].slice(0, 30),
+    focus: typeof r.focus === "string" ? r.focus.trim().slice(0, 20) : "",
     note: typeof r.note === "string" ? r.note.slice(0, 300) : "",
     songTitle: typeof r.songTitle === "string" ? r.songTitle.slice(0, 100) : "",
     songArtist: typeof r.songArtist === "string" ? r.songArtist.slice(0, 120) : "",
@@ -414,27 +410,45 @@ async function resolveNeteaseSongId(val) {
   } catch { return ""; } finally { window.clearTimeout(t); }
 }
 
-function renderSongPreview(state = "auto", msg = "") {
-  const title = songTitleInput.value.trim();
-  const artist = songArtistInput.value.trim();
-  const has = Boolean(title || artist || songUrlInput.value.trim());
-  songPreviewTitle.textContent = title ? `${title}${artist ? ` · ${artist}` : ""}` : "今日最爱歌曲";
-  delete songCover.dataset.fallbackApplied;
-  songCover.src = currentSongCover || DEFAULT_ALBUM_COVER;
-  songPreview.dataset.state = state === "auto" ? (has ? "ready" : "empty") : state;
-  songLookupStatus.textContent = msg || (has ? "★ 今日唯一一首" : "粘贴网易云链接或手填");
+function loadSongIntoForm() {}
+function renderSongPreview() {}
+function syncFocusUI() {
+  focusPicker?.querySelectorAll("button[data-focus]").forEach((b) => b.classList.toggle("active", b.dataset.focus === selectedFocus));
+}
+function syncRecordBpmUI() {
+  const cur = Number(sessionBpmInput?.value || 0);
+  recordBpmRow?.querySelectorAll("button[data-rec-bpm]").forEach((b) => b.classList.toggle("active", Number(b.dataset.recBpm) === cur));
 }
 
-function loadSongIntoForm(date) {
-  const s = dailySongFor(date);
-  songTitleInput.value = s?.title || "";
-  songArtistInput.value = s?.artist || "";
-  songUrlInput.value = s?.url || "";
-  songBpmInput.value = s?.bpm || "";
-  currentSongCover = s?.coverUrl || DEFAULT_ALBUM_COVER;
-  currentSongId = s?.id || extractNeteaseSongId(s?.url || "");
-  updateSongLinkState();
-  renderSongPreview(s ? "ready" : "empty", s ? "★ 今日唯一一首" : "粘贴网易云链接或手填");
+/* ===== Universal Smart Overflow Marquee ===== */
+function marqueeHtml(text, extraClass = "") {
+  const safe = escapeHtml(text);
+  return `<span class="mq-box${extraClass ? ` ${extraClass}` : ""}" data-mq-text="${safe}"><span class="mq-track"><span class="mq-orig">${safe}</span></span></span>`;
+}
+function applyAutoMarquees(root = document) {
+  window.requestAnimationFrame(() => {
+    const boxes = root.querySelectorAll(".mq-box");
+    boxes.forEach((box) => {
+      if (box.offsetWidth <= 0) return;
+      const track = box.querySelector(".mq-track");
+      const orig = box.querySelector(".mq-orig");
+      if (!track || !orig) return;
+      box.classList.remove("is-marquee");
+      track.querySelectorAll(".mq-dup").forEach((d) => d.remove());
+      const overflow = orig.scrollWidth - box.clientWidth;
+      if (overflow > 2) {
+        const dup = document.createElement("span");
+        dup.className = "mq-dup";
+        dup.setAttribute("aria-hidden", "true");
+        dup.textContent = orig.textContent;
+        track.appendChild(dup);
+        const shift = Math.ceil(orig.offsetWidth + 22);
+        box.style.setProperty("--mq-shift", `${shift}px`);
+        box.style.setProperty("--mq-dur", `${Math.max(4.5, shift / 28).toFixed(2)}s`);
+        box.classList.add("is-marquee");
+      }
+    });
+  });
 }
 
 async function recognizeSongLink() {
@@ -561,7 +575,8 @@ function selectInsightSkill(name, { animate = true } = {}) {
   const payload = getSkillCDPayload(selectedInsightSkill, statsMap);
   const badge = document.querySelector("#cdStageBadge");
   if (badge) {
-    badge.textContent = `${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`;
+    badge.innerHTML = marqueeHtml(`${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`);
+    applyAutoMarquees(badge.parentElement || document);
   }
   document.querySelectorAll("#skillMatrix .skill-bar-row").forEach((row) => {
     row.classList.toggle("active", row.dataset.cdSkill === selectedInsightSkill);
@@ -603,7 +618,7 @@ function sync3DStage() {
   const payload = getSkillCDPayload(targetSkill, statsMap);
   const badge = document.querySelector("#cdStageBadge");
   if (badge) {
-    badge.textContent = `${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`;
+    badge.innerHTML = marqueeHtml(`${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`);
   }
   window.LockIn3D?.setSelectedSkillCD?.(payload, false);
 }
@@ -625,12 +640,14 @@ function renderStats() {
 }
 
 function renderSkillPicker() {
+  if (skillCountHint) skillCountHint.textContent = `已选 ${selectedSkills.size} 项`;
   skillPicker.innerHTML = `${selectableSkills().map((s) => `
     <button class="skill-chip${selectedSkills.has(s.name) ? " active" : ""}" type="button" data-skill="${escapeHtml(s.name)}">
-      <b>${escapeHtml(s.icon)}</b><small>${escapeHtml(s.name)}</small>
+      <b>${escapeHtml(s.icon)}</b><small class="mq-box" data-mq-text="${escapeHtml(s.name)}"><span class="mq-track"><span class="mq-orig">${escapeHtml(s.name)}</span></span></small>
     </button>
   `).join("")}
     <button class="skill-chip add-custom" type="button" data-action="add-custom"><b>＋</b><small>自定义</small></button>`;
+  applyAutoMarquees(skillPicker);
 }
 
 function renderCustomSkillList() {
@@ -679,7 +696,7 @@ function renderCalendar({ animateStickers = false, strong = false } = {}) {
   const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
   const monthRecs = records.filter((r) => r.date.startsWith(prefix));
   const byDate = new Map();
-  monthRecs.forEach((r) => {
+  records.forEach((r) => {
     if (!byDate.has(r.date)) byDate.set(r.date, []);
     byDate.get(r.date).push(r);
   });
@@ -687,55 +704,191 @@ function renderCalendar({ animateStickers = false, strong = false } = {}) {
   document.querySelector("#calendarMonth").textContent = formatMonth(calendarCursor);
   document.querySelector("#monthSessions").textContent = String(monthRecs.length);
   document.querySelector("#monthMinutes").textContent = String(monthRecs.reduce((s, r) => s + r.minutes, 0));
-  document.querySelector("#monthMusic").textContent = String([...new Set(monthRecs.map((r) => r.date))].filter((d) => dailySongFor(d)).length);
+  const monthMusicEl = document.querySelector("#monthMusic");
+  if (monthMusicEl) monthMusicEl.textContent = String([...new Set(monthRecs.map((r) => r.date))].filter((d) => dailySongFor(d)).length);
 
+  // 统一 6 行 × 7 列 = 42 张圆形 CD / 黑胶唱片，前后月无缝衔接（暗色收槽）
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;
-  const count = new Date(year, month + 1, 0).getDate();
   const cells = [];
-  for (let i = 0; i < offset; i += 1) cells.push('<span class="calendar-blank"></span>');
-
   const today = localDate();
-  for (let day = 1; day <= count; day += 1) {
-    const date = `${prefix}-${String(day).padStart(2, "0")}`;
+
+  for (let i = 0; i < 42; i += 1) {
+    const d = new Date(year, month, 1 - offset + i);
+    const date = localDate(d);
+    const isOutside = d.getMonth() !== month;
     const dayRecs = byDate.get(date) || [];
     const avgE = dayRecs.length ? Math.round(dayRecs.reduce((s, r) => s + r.energy, 0) / dayRecs.length) : 0;
-    const hasMusic = Boolean(dailySongFor(date));
     const cls = ["calendar-day"];
+    if (isOutside) cls.push("outside-month");
     if (dayRecs.length) cls.push("has-record", `energy-${avgE}`);
     if (date === today) cls.push("today");
     if (date === today && dayRecs.length) cls.push("today-live");
     if (date === selectedCalendarDate) cls.push("selected");
 
     cells.push(`
-      <button class="${cls.join(" ")}" type="button" data-date="${date}">
-        <span class="day-number">${day}</span>
-        ${dayRecs.length
-          ? `<span class="groove-sticker"><b>L!</b></span>${hasMusic ? '<i class="day-music-marker">♫</i>' : ""}${dayRecs.length > 1 ? `<em class="session-count">${dayRecs.length}</em>` : ""}`
-          : '<span class="empty-dot"></span>'}
+      <button class="${cls.join(" ")}" type="button" data-date="${date}" data-outside="${isOutside ? "1" : "0"}">
+        <span class="disc-cell ${dayRecs.length ? "disc-vinyl" : "disc-blank"}">
+          <span class="disc-num">${d.getDate()}</span>
+        </span>
+        ${dayRecs.length > 1 ? `<em class="session-count">${dayRecs.length}</em>` : ""}
       </button>
     `);
   }
   calendarGrid.innerHTML = cells.join("");
 
   if (animateStickers && motionEnabled()) {
-    const stickers = [...calendarGrid.querySelectorAll(".groove-sticker")];
-    if (stickers.length) {
+    // 1) 未压制银色母盘 CD：整齐的 3D 立体斜向翻盘波浪（有序且有质感）
+    const blankDiscs = [...calendarGrid.querySelectorAll(".disc-cell.disc-blank")];
+    if (blankDiscs.length) {
+      window.gsap.fromTo(
+        blankDiscs,
+        { rotateY: -78, scale: 0.72, autoAlpha: 0 },
+        {
+          rotateY: 0,
+          scale: 1,
+          autoAlpha: 1,
+          duration: 0.36,
+          ease: "power3.out",
+          stagger: { each: 0.011, grid: [6, 7], from: "start" },
+          clearProps: "transform,opacity,visibility",
+        }
+      );
+    }
+    // 2) 已压制典藏黑胶：错落弹跳旋转落盘 + 局部微火花爆发
+    const vinylDiscs = [...calendarGrid.querySelectorAll(".disc-cell.disc-vinyl")];
+    if (vinylDiscs.length) {
       calendarDropTimeline = window.gsap.timeline({ onComplete: startTodaySpin });
-      calendarDropTimeline.fromTo(stickers, { y: strong ? -110 : -65, scale: 0.5, rotation: -180, autoAlpha: 0 }, {
-        y: 0, scale: 1, rotation: -7, autoAlpha: 1, duration: strong ? 0.85 : 0.6, ease: "bounce.out", stagger: { each: 0.035, from: "random" },
+      vinylDiscs.forEach((disc, idx) => {
+        const cell = disc.closest(".calendar-day");
+        const isOut = cell?.classList.contains("outside-month");
+        const badge = cell?.querySelector(".session-count");
+        const delay = 0.08 + Math.random() * (strong ? 0.28 : 0.2);
+        const startSpin = -190 - Math.random() * 150;
+        const dropY = -(44 + Math.random() * 44);
+        calendarDropTimeline.fromTo(
+          disc,
+          { y: dropY, scale: 0.38, rotation: startSpin, autoAlpha: 0 },
+          {
+            y: -1,
+            scale: 1,
+            rotation: -7,
+            autoAlpha: 1,
+            duration: strong ? 0.76 : 0.62,
+            ease: "elastic.out(1, 0.62)",
+            clearProps: "opacity,visibility",
+            onStart: () => {
+              if (cell && !isOut && idx < 12) window.setTimeout(() => fireCalendarCellFx(cell, true, true), 170);
+            },
+          },
+          delay
+        );
+        if (badge) {
+          calendarDropTimeline.fromTo(
+            badge,
+            { scale: 0, autoAlpha: 0 },
+            { scale: 1, autoAlpha: 1, duration: 0.24, ease: "back.out(2.2)", clearProps: "transform,opacity,visibility" },
+            delay + 0.22
+          );
+        }
       });
+    } else {
+      startTodaySpin();
     }
   } else {
     startTodaySpin();
   }
 }
 
+/* ===== Calendar Interactive Particle Burst & Vinyl Ring Shockwave ===== */
+const calFxParticles = [];
+let calFxRaf = null;
+function fireCalendarCellFx(btn, hasRecord, mini = false) {
+  const canvas = document.getElementById("calFxCanvas");
+  const card = document.getElementById("calendarCard");
+  if (!canvas || !card || !btn) return;
+  const cardRect = card.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const ox = btnRect.left - cardRect.left + btnRect.width * 0.5;
+  const oy = btnRect.top - cardRect.top + btnRect.height * 0.5;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(cardRect.width * dpr) || canvas.height !== Math.round(cardRect.height * dpr)) {
+    canvas.width = Math.round(cardRect.width * dpr);
+    canvas.height = Math.round(cardRect.height * dpr);
+  }
+
+  const palette = hasRecord ? ["#f5ca45", "#e5482f", "#30449e", "#171714"] : ["#30449e", "#f5ca45", "#171714"];
+  const count = mini ? 7 : (hasRecord ? 20 : 12);
+  calFxParticles.push({
+    kind: "ring", x: ox, y: oy, r: mini ? 6 : 8, maxR: mini ? 30 : (hasRecord ? 56 : 38),
+    color: hasRecord ? "#e5482f" : "#30449e", life: mini ? 0.75 : 1,
+  });
+  for (let i = 0; i < count; i += 1) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
+    const spd = (mini ? 1.2 : (hasRecord ? 2.4 : 1.7)) + Math.random() * (mini ? 2.0 : 3.8);
+    calFxParticles.push({
+      kind: i % 3 === 0 ? "star" : "dot",
+      x: ox, y: oy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - (mini ? 0.6 : 1.1),
+      size: (mini ? 1.8 : 2.6) + Math.random() * (mini ? 1.8 : 3.2), rot: Math.random() * Math.PI,
+      color: palette[i % palette.length], life: mini ? 0.8 : 1,
+    });
+  }
+
+  if (!calFxRaf) {
+    const ctx = canvas.getContext("2d");
+    const stepFx = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cardRect.width, cardRect.height);
+      for (let i = calFxParticles.length - 1; i >= 0; i -= 1) {
+        const p = calFxParticles[i];
+        p.life -= p.kind === "ring" ? 0.055 : 0.036;
+        if (p.life <= 0) { calFxParticles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        if (p.kind === "ring") {
+          const rad = p.r + (p.maxR - p.r) * (1 - Math.pow(p.life, 2));
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 2.4 * p.life;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.vx *= 0.96; p.rot += 0.16;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          if (p.kind === "star") {
+            ctx.beginPath();
+            for (let k = 0; k < 4; k += 1) {
+              const a = (k * Math.PI) / 2;
+              ctx.lineTo(Math.cos(a) * p.size * 1.4, Math.sin(a) * p.size * 1.4);
+              ctx.lineTo(Math.cos(a + Math.PI / 4) * p.size * 0.45, Math.sin(a + Math.PI / 4) * p.size * 0.45);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size);
+          }
+        }
+        ctx.restore();
+      }
+      if (calFxParticles.length) calFxRaf = window.requestAnimationFrame(stepFx);
+      else { ctx.clearRect(0, 0, cardRect.width, cardRect.height); calFxRaf = null; }
+    };
+    calFxRaf = window.requestAnimationFrame(stepFx);
+  }
+}
+
 function startTodaySpin() {
   if (!motionEnabled()) return;
-  const liveVinyl = calendarGrid.querySelector(".calendar-day.today-live .groove-sticker");
+  const liveVinyl = calendarGrid.querySelector(".calendar-day.today-live .disc-vinyl");
   if (!liveVinyl) return;
+  const liveNum = liveVinyl.querySelector(".disc-num");
   todayLiveContext = window.gsap.context(() => {
     window.gsap.to(liveVinyl, { rotation: "+=360", duration: 4.5, repeat: -1, ease: "none", transformOrigin: "50% 50%" });
+    if (liveNum) {
+      window.gsap.to(liveNum, { rotation: "-=360", duration: 4.5, repeat: -1, ease: "none", transformOrigin: "50% 50%" });
+    }
   }, liveVinyl);
 }
 
@@ -747,7 +900,6 @@ function renderCalendarDetail() {
   if (!dayRecs.length) {
     calendarDetail.innerHTML = `
       <div class="day-detail-head"><strong>${escapeHtml(label)}</strong><span>暂无练习</span></div>
-      ${songCardMarkup(daySong)}
       <div class="empty-day">
         <span>这一天还没有压入黑胶</span>
         <button type="button" class="pill-btn yellow sm" data-action="new" data-date="${selectedCalendarDate}">＋ 补记一次</button>
@@ -759,13 +911,12 @@ function renderCalendarDetail() {
   const total = dayRecs.reduce((s, r) => s + r.minutes, 0);
   calendarDetail.innerHTML = `
     <div class="day-detail-head"><strong>${escapeHtml(label)}</strong><span>共 ${total} MIN · ${dayRecs.length} 次</span></div>
-    ${songCardMarkup(daySong)}
     <div class="day-session-list">
       ${dayRecs.map((r) => `
         <article class="day-session">
           <span class="mini-vinyl energy-${r.energy}">L!</span>
           <div>
-            <strong>${r.minutes}<small>MIN</small></strong>
+            <strong>${r.minutes}<small>MIN</small>${r.focus ? ` <em class="day-focus-tag">${escapeHtml(r.focus)}</em>` : ""}${r.songBpm ? ` <em class="day-bpm-tag">${r.songBpm} BPM</em>` : ""}</strong>
             <p class="day-skills">${r.skills.map((s) => `${escapeHtml(skillInfo(s).icon)} ${escapeHtml(s)}`).join(" · ")}</p>
             ${r.note ? `<p class="day-note">${escapeHtml(r.note)}</p>` : ""}
           </div>
@@ -787,7 +938,8 @@ function renderInsights() {
 
   const statsMap = buildSkillStatsMap();
   const ranked = [...statsMap.values()].sort((a, b) => b.totalMinutes - a.totalMinutes || b.sessions - a.sessions);
-  document.querySelector("#kpiTopSkill").textContent = ranked.length ? ranked[0].name : "Lock";
+  const topSkillEl = document.querySelector("#kpiTopSkill");
+  if (topSkillEl) topSkillEl.innerHTML = marqueeHtml(ranked.length ? ranked[0].name : "Lock");
 
   const today = localDate();
   let sum7 = 0;
@@ -821,7 +973,7 @@ function renderInsights() {
     const barColor = info.accent || "#f5ca45";
     return `
       <button type="button" class="skill-bar-row${isSel ? " active" : ""}" data-cd-skill="${escapeHtml(item.name)}">
-        <span class="skill-bar-label"><i>${escapeHtml(info.icon)}</i>${escapeHtml(item.name)}</span>
+        <span class="skill-bar-label"><i>${escapeHtml(info.icon)}</i>${marqueeHtml(item.name, "skill-name-mq")}</span>
         <span class="skill-bar-track"><span class="skill-bar-fill" style="width:${pct}%;background:${barColor}"></span></span>
         <span class="skill-bar-count">${item.totalMinutes > 0 ? `${item.totalMinutes}m` : "0m"}</span>
       </button>
@@ -831,16 +983,21 @@ function renderInsights() {
   const activePayload = getSkillCDPayload(selectedInsightSkill, statsMap);
   const badge = document.querySelector("#cdStageBadge");
   if (badge) {
-    badge.textContent = `${activePayload.icon} ${activePayload.name.toUpperCase()} · ${activePayload.totalMinutes} MIN`;
+    badge.innerHTML = marqueeHtml(`${activePayload.icon} ${activePayload.name.toUpperCase()} · ${activePayload.totalMinutes} MIN`);
   }
   window.LockIn3D?.setSelectedSkillCD?.(activePayload, false);
+  applyAutoMarquees(document.querySelector("#history") || document);
 }
 
 function renderFilters() {
   const names = [...new Set(records.flatMap((r) => r.skills))];
   if (activeFilter !== ALL_FILTER && !names.includes(activeFilter)) activeFilter = ALL_FILTER;
-  const list = [{ name: ALL_FILTER, icon: "ALL" }, ...names.map((n) => skillInfo(n))];
-  filterRow.innerHTML = list.map((f) => `<button class="filter-button${activeFilter === f.name ? " active" : ""}" type="button" data-filter="${escapeHtml(f.name)}">${escapeHtml(f.icon)}</button>`).join("");
+  const list = [{ name: ALL_FILTER, label: "ALL" }, ...names.map((n) => {
+    const info = skillInfo(n);
+    return { name: n, label: info.icon === CUSTOM_SKILL_ICON ? n : `${info.icon} ${n}` };
+  })];
+  filterRow.innerHTML = list.map((f) => `<button class="filter-button${activeFilter === f.name ? " active" : ""}" type="button" data-filter="${escapeHtml(f.name)}">${marqueeHtml(f.label)}</button>`).join("");
+  applyAutoMarquees(filterRow);
 }
 
 function renderHistory() {
@@ -861,9 +1018,8 @@ function renderHistory() {
       <article class="history-card">
         <div class="history-stamp energy-${r.energy}"><span>L!</span><b>${dm}</b><small>${escapeHtml(wd)}</small></div>
         <div class="history-main">
-          <div class="record-meta"><strong>${r.minutes}<small>MIN</small></strong><span>${ENERGY_LEVELS[r.energy - 1].symbol} ${ENERGY_LEVELS[r.energy - 1].short}</span></div>
+          <div class="record-meta"><strong>${r.minutes}<small>MIN</small>${r.focus ? ` <em class="day-focus-tag">${escapeHtml(r.focus)}</em>` : ""}${r.songBpm ? ` <em class="day-bpm-tag">${r.songBpm} BPM</em>` : ""}</strong><span>${ENERGY_LEVELS[r.energy - 1].symbol} ${ENERGY_LEVELS[r.energy - 1].short}</span></div>
           <div class="record-skills">${r.skills.map((s) => `<span>${escapeHtml(skillInfo(s).icon)} ${escapeHtml(s)}</span>`).join("")}</div>
-          ${music}
           ${r.note ? `<p class="record-note">${escapeHtml(r.note)}</p>` : ""}
         </div>
         <div class="record-actions">
@@ -909,9 +1065,11 @@ function resetFormState({ keepDate = true } = {}) {
   form.reset();
   dateInput.value = date;
   durationInput.value = "60";
+  if (sessionBpmInput) sessionBpmInput.value = "";
   noteInput.value = "";
   selectedSkills = new Set(["Lock", "Groove"]);
   selectedEnergy = 4;
+  selectedFocus = "基本功";
   editingId = null;
   editBadge.hidden = true;
   cancelEditButton.hidden = true;
@@ -919,7 +1077,8 @@ function resetFormState({ keepDate = true } = {}) {
   renderSkillPicker();
   renderEnergyPicker();
   syncDurationPresets();
-  loadSongIntoForm(date);
+  syncFocusUI();
+  syncRecordBpmUI();
 }
 
 function beginEdit(id) {
@@ -929,8 +1088,10 @@ function beginEdit(id) {
   editingId = r.id;
   dateInput.value = r.date;
   durationInput.value = String(r.minutes);
+  if (sessionBpmInput) sessionBpmInput.value = r.songBpm ? String(r.songBpm) : "";
   selectedSkills = new Set(r.skills);
   selectedEnergy = r.energy;
+  selectedFocus = r.focus || "基本功";
   noteInput.value = r.note || "";
   editBadge.hidden = false;
   cancelEditButton.hidden = false;
@@ -938,7 +1099,8 @@ function beginEdit(id) {
   renderSkillPicker();
   renderEnergyPicker();
   syncDurationPresets();
-  loadSongIntoForm(r.date);
+  syncFocusUI();
+  syncRecordBpmUI();
   switchView("record");
   showToast("✎ 编辑模式");
 }
@@ -1004,65 +1166,134 @@ function loadDemoData() {
   haptic([15, 30, 15]);
 }
 
-/* ===== 4-Tab Navigation + Sliding Pill ===== */
+/* ===== 4-Tab Navigation + Animate-UI Spring TabsContents (stiffness: 300, damping: 32, bounce: 0, restDelta: 0.01) ===== */
+const tabsTrack = document.querySelector("#tabsTrack");
 const viewEls = document.querySelectorAll(".view");
 const navItems = document.querySelectorAll(".nav-item");
 const navIndicator = document.querySelector("#navIndicator");
 const VIEW_ORDER = ["calendar", "studio", "record", "history"];
+
+const TAB_SPRING_CFG = { stiffness: 300, damping: 32, restDelta: 0.01 };
+const tabSpring = { x: 0, v: 0, target: 0 };
+const navSpringX = { x: 0, v: 0, target: 0 };
+const navSpringW = { x: 0, v: 0, target: 0 };
+let springRafId = null;
+let springLastTs = 0;
+
+function applyTabSpringDom() {
+  if (tabsTrack) {
+    tabsTrack.style.transform = `translate3d(${(-tabSpring.x * 25).toFixed(4)}%, 0, 0)`;
+  }
+  if (navIndicator && navSpringW.x > 0) {
+    navIndicator.style.width = `${navSpringW.x.toFixed(2)}px`;
+    navIndicator.style.transform = `translate3d(${navSpringX.x.toFixed(2)}px, 0, 0)`;
+  }
+}
+
+function stepSpringAxis(s, dt, restPos, restVel) {
+  const half = dt * 0.5;
+  for (let i = 0; i < 2; i += 1) {
+    const acc = TAB_SPRING_CFG.stiffness * (s.target - s.x) - TAB_SPRING_CFG.damping * s.v;
+    s.v += acc * half;
+    s.x += s.v * half;
+  }
+  if (Math.abs(s.target - s.x) < restPos && Math.abs(s.v) < restVel) {
+    s.x = s.target;
+    s.v = 0;
+    return false;
+  }
+  return true;
+}
+
+function runSpringLoop(ts) {
+  springRafId = null;
+  const dt = springLastTs ? Math.min(0.032, (ts - springLastTs) / 1000) : 0.016;
+  springLastTs = ts;
+  const activeTab = stepSpringAxis(tabSpring, dt, 0.0005, 0.003);
+  const activeNavX = stepSpringAxis(navSpringX, dt, TAB_SPRING_CFG.restDelta, 0.08);
+  const activeNavW = stepSpringAxis(navSpringW, dt, TAB_SPRING_CFG.restDelta, 0.08);
+  applyTabSpringDom();
+  if (activeTab || activeNavX || activeNavW) {
+    springRafId = window.requestAnimationFrame(runSpringLoop);
+  } else {
+    springLastTs = 0;
+  }
+}
+
+function ensureSpringLoop() {
+  if (!springRafId) {
+    springLastTs = 0;
+    springRafId = window.requestAnimationFrame(runSpringLoop);
+  }
+}
 
 function positionNavIndicator(target, immediate = false) {
   const btn = [...navItems].find((el) => el.dataset.viewTarget === target);
   if (!btn || !navIndicator) return;
   const x = btn.offsetLeft - 12;
   const w = btn.offsetWidth;
-  if (immediate || !motionEnabled()) {
-    navIndicator.style.width = `${w}px`;
-    navIndicator.style.transform = `translateX(${x}px)`;
+  navSpringX.target = x;
+  navSpringW.target = w;
+  if (immediate || !motionEnabled() || navSpringW.x === 0) {
+    navSpringX.x = x; navSpringX.v = 0;
+    navSpringW.x = w; navSpringW.v = 0;
+    applyTabSpringDom();
   } else {
-    window.gsap.to(navIndicator, { x, width: w, duration: 0.34, ease: "back.out(1.4)", overwrite: true });
+    ensureSpringLoop();
   }
 }
 
 function animateTabChoreography(target) {
   if (!motionEnabled()) return;
   if (target === "calendar") {
-    window.gsap.fromTo(".quick-stats-ribbon article", { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, stagger: 0.05, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
+    window.gsap.fromTo(".quick-stats-ribbon article", { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.28, stagger: 0.045, ease: "back.out(1.4)", clearProps: "transform,opacity,visibility" });
   } else if (target === "studio") {
-    window.gsap.fromTo("#studio .compact-card", { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, stagger: 0.06, ease: "power3.out", clearProps: "transform,opacity,visibility" });
+    window.gsap.fromTo("#studio .compact-card", { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.28, stagger: 0.05, ease: "power3.out", clearProps: "transform,opacity,visibility" });
   } else if (target === "record") {
-    window.gsap.fromTo("#skillPicker .skill-chip", { scale: 0.86, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.26, stagger: 0.025, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
+    window.gsap.fromTo("#skillPicker .skill-chip", { scale: 0.88, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.24, stagger: 0.02, ease: "back.out(1.4)", clearProps: "transform,opacity,visibility" });
   } else if (target === "history") {
-    window.gsap.fromTo(".kpi-tile", { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.28, stagger: 0.05, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
-    window.gsap.fromTo(".skill-bar-fill", { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.48, stagger: 0.05, ease: "power3.out", clearProps: "transform" });
+    window.gsap.fromTo(".kpi-tile", { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.26, stagger: 0.045, ease: "back.out(1.4)", clearProps: "transform,opacity,visibility" });
+    window.gsap.fromTo(".skill-bar-fill", { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.44, stagger: 0.045, ease: "power3.out", clearProps: "transform" });
   }
 }
 
 function switchView(name, { skipMotion = false } = {}) {
-  const prevIdx = VIEW_ORDER.indexOf(activeView);
   const nextIdx = VIEW_ORDER.indexOf(name);
-  const target = nextIdx >= 0 ? name : "calendar";
-  const dir = nextIdx >= prevIdx ? 1 : -1;
+  const targetIdx = nextIdx >= 0 ? nextIdx : 0;
+  const target = VIEW_ORDER[targetIdx];
   activeView = target;
 
   viewEls.forEach((el) => {
-    const active = el.dataset.view === target;
-    el.classList.toggle("active", active);
-    if (active && !skipMotion && motionEnabled()) {
-      window.gsap.fromTo(el, { x: dir * 16, autoAlpha: 0.35 }, {
-        x: 0, autoAlpha: 1, duration: 0.26, ease: "power2.out", clearProps: "transform,opacity,visibility",
-      });
-    }
+    const isAct = el.dataset.view === target;
+    el.classList.toggle("active", isAct);
+    el.setAttribute("aria-hidden", isAct ? "false" : "true");
   });
   navItems.forEach((item) => item.classList.toggle("active", item.dataset.viewTarget === target));
-  positionNavIndicator(target, skipMotion);
+
+  tabSpring.target = targetIdx;
+  if (skipMotion || !motionEnabled()) {
+    tabSpring.x = targetIdx;
+    tabSpring.v = 0;
+    positionNavIndicator(target, true);
+  } else {
+    positionNavIndicator(target, false);
+    ensureSpringLoop();
+  }
+
   window.scrollTo({ top: 0, behavior: "auto" });
   window.LockIn3D?.setActiveTab?.(target);
   window.PrismHoloPack?.setVisible?.(target === "studio" && document.querySelector("#studio")?.classList.contains("combo-mode"));
   if (!skipMotion) animateTabChoreography(target);
-  window.requestAnimationFrame(refreshMarquee);
+  window.requestAnimationFrame(() => {
+    refreshMarquee();
+    applyAutoMarquees(document);
+  });
 }
 
-window.addEventListener("resize", () => positionNavIndicator(activeView, true));
+window.addEventListener("resize", () => {
+  positionNavIndicator(activeView, true);
+  applyAutoMarquees(document);
+});
 
 /* ===== Native JSON Export / Import ===== */
 async function exportBackupJson() {
@@ -1087,15 +1318,6 @@ async function exportBackupJson() {
 
 /* ===== Event Bindings ===== */
 headerDemoBtn?.addEventListener("click", loadDemoData);
-
-toggleSongDrawerBtn?.addEventListener("click", () => {
-  const open = songExpandArea.hidden;
-  songExpandArea.hidden = !open;
-  toggleSongDrawerBtn.textContent = open ? "▴" : "▾";
-  if (open && motionEnabled()) {
-    window.gsap.fromTo(songExpandArea, { y: -6, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.22 });
-  }
-});
 
 durationPresets?.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-min]");
@@ -1137,9 +1359,21 @@ energyPicker.addEventListener("click", (e) => {
 calendarGrid.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-date]");
   if (!btn) return;
+  const hasRecord = btn.classList.contains("has-record");
+  const isOutside = btn.dataset.outside === "1";
+  btn.classList.remove("cal-pop");
+  void btn.offsetWidth;
+  btn.classList.add("cal-pop");
+  fireCalendarCellFx(btn, hasRecord);
+  window.LockInLab?.playScratchClick?.(hasRecord);
+  if (hasRecord) window.LockInStageBG?.pulseHero?.("#f5ca45");
   animatePress(btn);
-  haptic(10);
-  openDaySheet(btn.dataset.date);
+  haptic(hasRecord ? [10, 18] : 8);
+  const targetDate = btn.dataset.date;
+  window.setTimeout(() => {
+    if (isOutside) calendarCursor = monthStart(dateFromIso(targetDate));
+    openDaySheet(targetDate);
+  }, 140);
 });
 
 calendarDetail.addEventListener("click", (e) => {
@@ -1204,7 +1438,11 @@ document.querySelector("#todayMonth").addEventListener("click", (e) => {
   animatePress(e.currentTarget);
   calendarCursor = monthStart(new Date());
   selectedCalendarDate = localDate();
-  renderCalendar({ animateStickers: true });
+  renderCalendar({ animateStickers: true, strong: true });
+  window.LockIn3D?.triggerLockBurst?.();
+  window.LockInStageBG?.pulseHero?.("#f5ca45");
+  window.LockInLab?.playScratchClick?.(true);
+  haptic([10, 18]);
 });
 
 customSkillForm.addEventListener("submit", (e) => {
@@ -1250,10 +1488,38 @@ document.querySelector("#openCardStudioBtn")?.addEventListener("click", () => {
   }
 });
 
-songUrlInput.addEventListener("input", scheduleSongLookup);
-songTitleInput.addEventListener("input", () => renderSongPreview("auto", "✎ 手动编辑中"));
-songArtistInput.addEventListener("input", () => renderSongPreview("auto", "✎ 手动编辑中"));
-dateInput.addEventListener("change", () => loadSongIntoForm(dateInput.value));
+focusPicker?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-focus]");
+  if (!btn) return;
+  selectedFocus = btn.dataset.focus;
+  syncFocusUI();
+  animatePress(btn);
+  haptic(8);
+});
+
+recordBpmRow?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-rec-bpm]");
+  if (!btn || !sessionBpmInput) return;
+  const val = btn.dataset.recBpm;
+  sessionBpmInput.value = sessionBpmInput.value === val ? "" : val;
+  syncRecordBpmUI();
+  animatePress(btn);
+  haptic(8);
+});
+sessionBpmInput?.addEventListener("input", syncRecordBpmUI);
+
+quickNoteTags?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-note-tag]");
+  if (!btn) return;
+  const tag = btn.dataset.noteTag;
+  const cur = noteInput.value.trim();
+  if (!cur.includes(tag)) {
+    noteInput.value = cur ? `${cur} · ${tag}` : tag;
+  }
+  animatePress(btn);
+  haptic(8);
+});
+
 cancelEditButton.addEventListener("click", () => resetFormState());
 
 document.addEventListener("error", (e) => {
@@ -1267,36 +1533,24 @@ document.addEventListener("error", (e) => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const minutes = Number(durationInput.value);
-  const bpm = songBpmInput.value ? Number(songBpmInput.value) : null;
-  let rawUrl = songUrlInput.value.trim();
-  let songUrl = normalizeNeteaseUrl(rawUrl);
+  const bpm = sessionBpmInput?.value ? Number(sessionBpmInput.value) : null;
 
   if (!selectedSkills.size) { formMessage.textContent = "请至少选择一个动作"; return; }
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) { formMessage.textContent = "时长需为 5–480 分钟"; return; }
   if (bpm !== null && (!Number.isInteger(bpm) || bpm < 40 || bpm > 240)) { formMessage.textContent = "BPM 需为 40–240"; return; }
-  if (rawUrl && !songUrl) { formMessage.textContent = "请粘贴有效的网易云链接"; return; }
 
-  window.clearTimeout(songLookupTimer);
-  if (songUrl && songPreview.dataset.state === "loading") {
-    await recognizeSongLink();
-    rawUrl = songUrlInput.value.trim();
-    songUrl = normalizeNeteaseUrl(rawUrl);
-  }
-
-  const dailySong = buildDailySongFromForm(dateInput.value);
   const prev = editingId ? records.find((r) => r.id === editingId) : null;
   const record = {
     id: prev?.id || createId(), date: dateInput.value, minutes, skills: [...selectedSkills], energy: selectedEnergy,
-    songTitle: dailySong?.title || "", songArtist: dailySong?.artist || "", songCoverUrl: dailySong?.coverUrl || "",
-    songUrl: dailySong?.url || songUrl, songBpm: dailySong?.bpm || bpm, note: noteInput.value.trim().slice(0, 300),
+    focus: selectedFocus || "基本功",
+    songTitle: prev?.songTitle || "", songArtist: prev?.songArtist || "", songCoverUrl: prev?.songCoverUrl || "",
+    songUrl: prev?.songUrl || "", songBpm: bpm, note: noteInput.value.trim().slice(0, 300),
     createdAt: prev?.createdAt || new Date().toISOString(), updatedAt: prev ? new Date().toISOString() : undefined,
   };
 
   records = prev ? records.map((x) => (x.id === prev.id ? record : x)) : [record, ...records];
   records.sort(sortRecords);
-  if (dailySong) dailySongs[record.date] = dailySong; else delete dailySongs[record.date];
-  saveDailySongs();
-  syncLegacySongFields(record.date);
+  saveRecords();
 
   selectedCalendarDate = record.date;
   calendarCursor = monthStart(dateFromIso(record.date));
@@ -1386,9 +1640,10 @@ window.LockInApp = {
   prefillFromLab({ minutes, bpm, skills }) {
     resetFormState({ keepDate: false });
     if (minutes) durationInput.value = String(minutes);
-    if (bpm) songBpmInput.value = String(bpm);
+    if (bpm && sessionBpmInput) sessionBpmInput.value = String(bpm);
     if (Array.isArray(skills) && skills.length) { selectedSkills = new Set(skills); renderSkillPicker(); }
     syncDurationPresets();
+    syncRecordBpmUI();
     switchView("record");
     showToast("✓ 已从 Funk Lab 带入");
   },
@@ -1398,6 +1653,7 @@ window.LockInApp = {
 renderSkillPicker();
 renderEnergyPicker();
 syncDurationPresets();
-loadSongIntoForm(dateInput.value);
+syncFocusUI();
+syncRecordBpmUI();
 renderAll({ animateCalendar: true });
 switchView("calendar", { skipMotion: true });

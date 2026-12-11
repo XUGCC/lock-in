@@ -34,9 +34,9 @@
       <text x="84" y="150" text-anchor="middle" fill="#F5CA45" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="900">SL-1200</text>
       <!-- Copy -->
       <text x="174" y="44" fill="#30449E" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">01 / 黑胶首屏 &amp; 月历</text>
-      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">3D 黑胶唱盘 · 底部抽屉日历</text>
-      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">轻点启停、手指搓碟交互，联动动态</text>
-      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">条带背景；点日期弹抽屉看曲目记录。</text>
+      <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">3D 唱盘 · 42 槽 CD/黑胶日历</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">轻点启停、手指搓碟；6 行无缝 CD 与</text>
+      <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">黑胶立体日历，弹簧横滑切页零卡顿。</text>
     </g>
 
     <!-- CARD 02: 节拍 & 3D 盲盒 -->
@@ -57,7 +57,7 @@
       <!-- Copy -->
       <text x="174" y="44" fill="#E5482F" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">02 / 鼓机 &amp; 全息盲盒</text>
       <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">80s 鼓机 · 可撕 3D 元素卡包</text>
-      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">4 套 Funk 鼓型与计时器；横滑撕开</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">4 套鼓型 + 4 路 Funk 打击垫；撕开</text>
       <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">镀铝盲盒，等概率抽 3 卡带入打卡。</text>
     </g>
 
@@ -77,7 +77,7 @@
       <!-- Copy -->
       <text x="174" y="44" fill="#E5482F" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="900">03 / 制卡工作台 &amp; 打卡</text>
       <text x="174" y="82" fill="#171714" font-size="25" font-weight="900">自由组合卡面 · 极速单屏记录</text>
-      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">16 套卡体 / 卡面 / 3D 精灵自由混搭</text>
+      <text x="174" y="118" fill="#4C4840" font-size="20" font-weight="600">16 卡面 × 24 款 3D Funk 精灵混搭</text>
       <text x="174" y="148" fill="#4C4840" font-size="20" font-weight="600">+ 一键随机，实时入池并同步打卡。</text>
     </g>
 

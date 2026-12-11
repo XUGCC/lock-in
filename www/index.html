@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#171714" />
     <meta name="description" content="LOCK IN — Locking 舞者的 3D 黑胶练习日历与 Funk 节奏实验室。" />
     <link rel="icon" href="./lock-in-icon.png" type="image/png" />
-    <link rel="stylesheet" href="./styles.css?v=41" />
+    <link rel="stylesheet" href="./styles.css?v=51" />
     <title>LOCK IN｜Locking 练习日历</title>
   </head>
   <body>
@@ -40,6 +40,9 @@
         </div>
       </header>
 
+      <!-- ==================== Animate-UI Spring TabsContents Track ==================== -->
+      <div class="tabs-viewport" id="tabsViewport">
+        <div class="tabs-track" id="tabsTrack">
       <!-- ==================== TAB 1: 黑胶 & 月历 (作品集动态杂志唱片首屏) ==================== -->
       <div class="view active" data-view="calendar">
         <section class="hero-stage-shell" aria-label="3D 黑胶唱片机作品集首屏">
@@ -89,14 +92,14 @@
         </section>
 
         <section class="calendar-panel" id="calendar" aria-label="月练习日历">
-          <div class="calendar-card">
+          <div class="calendar-card" id="calendarCard">
+            <canvas id="calFxCanvas" class="cal-fx-canvas" aria-hidden="true"></canvas>
             <div class="calendar-head">
               <div class="cal-month-row">
                 <strong id="calendarMonth"></strong>
                 <div class="month-pills">
                   <span title="次数">◎<b id="monthSessions">0</b></span>
                   <span title="分钟">◷<b id="monthMinutes">0</b></span>
-                  <span title="歌曲">♫<b id="monthMusic">0</b></span>
                 </div>
               </div>
               <div class="calendar-nav" aria-label="切换月份">
@@ -143,14 +146,22 @@
             <button type="button" class="seg-btn" data-sub="craft">✎ 制卡</button>
           </div>
 
-          <!-- Sub-panel A: Beat Machine + Compact Timer -->
+          <!-- Sub-panel A: Beat Machine + Live Drum Pads + Compact Timer -->
           <div class="sub-pane active" data-sub-pane="beat">
-            <div class="compact-card">
+            <div class="compact-card beat-deck-card">
               <div class="pattern-row" id="patternRow" role="group" aria-label="节奏型">
                 <button type="button" class="pat-btn active" data-pattern="classic">LOCK</button>
                 <button type="button" class="pat-btn" data-pattern="soul">SOUL</button>
                 <button type="button" class="pat-btn" data-pattern="break">BREAK</button>
                 <button type="button" class="pat-btn" data-pattern="click">CLICK</button>
+              </div>
+
+              <!-- Live 8-step beat progress bar -->
+              <div class="step-strip" id="stepStrip" aria-hidden="true">
+                <span data-s="0">1</span><span data-s="1">&amp;</span>
+                <span data-s="2">2</span><span data-s="3">&amp;</span>
+                <span data-s="4">3</span><span data-s="5">&amp;</span>
+                <span data-s="6">4</span><span data-s="7">&amp;</span>
               </div>
 
               <div class="bpm-slider-row">
@@ -164,6 +175,14 @@
                 <button type="button" data-bpm-preset="112">112</button>
                 <button type="button" data-bpm-preset="122">122</button>
                 <button type="button" id="tapTempoBtn" class="tap-btn">TAP</button>
+              </div>
+
+              <!-- Interactive Live Funk Drum Pads (Tap to fire real Boombox hits!) -->
+              <div class="drum-pad-row" id="drumPadRow" role="group" aria-label="即兴鼓垫">
+                <button type="button" class="drum-pad pad-kick" data-pad="K"><b>KICK</b><small>低音</small></button>
+                <button type="button" class="drum-pad pad-snare" data-pad="S"><b>SNARE</b><small>军鼓</small></button>
+                <button type="button" class="drum-pad pad-lock" data-pad="L"><b>LOCK!</b><small>锁点</small></button>
+                <button type="button" class="drum-pad pad-hat" data-pad="H"><b>HI-HAT</b><small>镲片</small></button>
               </div>
 
               <button id="beatPlayBtn" type="button" class="primary-cta">
@@ -191,7 +210,7 @@
               <iframe
                 id="prismPackFrame"
                 class="prism-iframe"
-                src="./prism/index.html?v=41"
+                src="./prism/index.html?v=46"
                 title="LOCK IN 全息元素盲盒"
                 allow="autoplay"
               ></iframe>
@@ -204,7 +223,7 @@
               <iframe
                 id="prismStudioFrame"
                 class="prism-iframe"
-                src="./prism/studio.html?v=42"
+                src="./prism/studio.html?v=47"
                 title="LOCK IN 自制卡片工作台"
               ></iframe>
             </div>
@@ -241,9 +260,9 @@
               <button type="button" data-min="120">120</button>
             </div>
 
-            <!-- Row 2: Skills Grid -->
-            <div class="form-block">
-              <div class="block-label"><span class="ico-badge blue">⌁</span></div>
+            <!-- Row 2: Skills Grid (flex-grows to fill viewport cleanly) -->
+            <div class="form-block skill-block">
+              <div class="block-label"><span class="ico-badge blue">⌁</span><small id="skillCountHint">已选 2 项</small></div>
               <div class="skill-picker" id="skillPicker" role="group"></div>
             </div>
 
@@ -253,35 +272,41 @@
               <div class="energy-picker" id="energyPicker" role="group"></div>
             </div>
 
-            <!-- Row 4: Compact Song Strip -->
-            <div class="song-compact-box" id="songPreview" data-state="empty">
-              <div class="song-mini-row">
-                <div class="song-album mini">
-                  <img id="songCover" src="./default-album-cover.webp" alt="" />
-                  <span aria-hidden="true">♫</span>
-                </div>
-                <div class="song-mini-copy">
-                  <strong id="songPreviewTitle">♫ 每日一曲</strong>
-                  <small id="songLookupStatus">↗ 网易云链接</small>
-                </div>
-                <button id="toggleSongDrawer" type="button" class="pill-btn ghost sm" aria-label="展开歌曲编辑">▾</button>
+            <!-- Row 4: Practice Focus Mode (Replaces removed Daily Song — zero expand!) -->
+            <div class="form-block">
+              <div class="block-label"><span class="ico-badge gold">◎</span><small>练习重心</small></div>
+              <div class="focus-picker" id="focusPicker" role="group" aria-label="练习重心">
+                <button type="button" class="focus-btn active" data-focus="基本功">基本功</button>
+                <button type="button" class="focus-btn" data-focus="律动">律动</button>
+                <button type="button" class="focus-btn" data-focus="编排">编排</button>
+                <button type="button" class="focus-btn" data-focus="即兴">即兴</button>
               </div>
+            </div>
 
-              <div id="songExpandArea" class="song-expand-area" hidden>
-                <div class="song-link-wrap">
-                  <input id="songUrl" name="songUrl" type="text" inputmode="url" maxlength="500" placeholder="粘贴网易云链接" autocomplete="off" />
-                  <span id="songLinkState" class="song-link-state"></span>
-                </div>
-                <div class="song-manual-grid">
-                  <input id="songTitle" name="songTitle" type="text" maxlength="100" placeholder="歌名" autocomplete="off" />
-                  <input id="songArtist" name="songArtist" type="text" maxlength="120" placeholder="歌手" autocomplete="off" />
-                  <input id="songBpm" name="songBpm" type="number" inputmode="numeric" min="40" max="240" placeholder="BPM" autocomplete="off" />
+            <!-- Row 5: Practice Tempo BPM (Single-line quick chips + inline input) -->
+            <div class="form-block">
+              <div class="bpm-inline-row" id="recordBpmRow">
+                <span class="ico-badge ink">♫</span>
+                <button type="button" data-rec-bpm="96">96</button>
+                <button type="button" data-rec-bpm="108">108</button>
+                <button type="button" data-rec-bpm="116">116</button>
+                <button type="button" data-rec-bpm="124">124</button>
+                <div class="rec-bpm-input-wrap">
+                  <input id="sessionBpm" name="sessionBpm" type="number" inputmode="numeric" min="40" max="240" placeholder="BPM" aria-label="练习 BPM" autocomplete="off" />
                 </div>
               </div>
             </div>
 
-            <!-- Row 5: 1-line Note -->
-            <input id="practiceNote" class="compact-note-input" name="practiceNote" type="text" maxlength="300" placeholder="✎ 笔记（可选）" autocomplete="off" />
+            <!-- Row 6: Quick Note Tags + 1-line Note -->
+            <div class="form-block note-block">
+              <div class="quick-note-tags" id="quickNoteTags" role="group" aria-label="快捷笔记标签">
+                <button type="button" data-note-tag="卡点稳">＋卡点稳</button>
+                <button type="button" data-note-tag="核心紧">＋核心紧</button>
+                <button type="button" data-note-tag="音乐性">＋音乐性</button>
+                <button type="button" data-note-tag="提速突破">＋提速</button>
+              </div>
+              <input id="practiceNote" class="compact-note-input" name="practiceNote" type="text" maxlength="300" placeholder="✎ 练习笔记（可选）" autocomplete="off" />
+            </div>
 
             <p id="formMessage" class="form-message-inline" role="status" aria-live="polite"></p>
 
@@ -344,6 +369,8 @@
           </div>
         </section>
       </div>
+        </div>
+      </div>
 
       <!-- ==================== 4-TAB 底部导航 ==================== -->
       <nav class="bottom-nav" id="bottomNav" aria-label="页面导航">
@@ -405,8 +432,8 @@
     <script src="./vendor/gsap.min.js"></script>
     <script src="./skills-data.js?v=36"></script>
     <script src="./stage-bg.js?v=41"></script>
-    <script type="module" src="./scenes3d.js?v=36"></script>
-    <script src="./funk-lab.js?v=41"></script>
-    <script src="./app.js?v=41"></script>
+    <script type="module" src="./scenes3d.js?v=37"></script>
+    <script src="./funk-lab.js?v=44"></script>
+    <script src="./app.js?v=51"></script>
   </body>
 </html>

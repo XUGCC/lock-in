@@ -191,6 +191,11 @@
     const isLock = isBeat && (beatIdx === 1 || beatIdx === 3);
 
     window.LockIn3D?.feedAudioHits?.(hits, isLock);
+    const step8 = Math.floor(step / 2);
+    document.querySelectorAll("#stepStrip span").forEach((el, idx) => {
+      el.classList.remove("on", "on-lock");
+      if (idx === step8) el.classList.add((step8 === 2 || step8 === 6) ? "on-lock" : "on");
+    });
     if (isBeat) {
       document.querySelectorAll("#beatPads span").forEach((pad, idx) => {
         pad.classList.remove("hit", "hit-lock");
@@ -198,6 +203,25 @@
       });
       window.LockIn3D?.pulseBeat?.(isLock);
     }
+  }
+
+  function fireManualPad(padKey, btnEl) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.005;
+    let hits = { K: 0, S: 0, H: 0, O: 0, C: 0 };
+    let isLock = false;
+    if (padKey === "K") { playKick(t); hits.K = 1; }
+    else if (padKey === "S") { playSnare(t); hits.S = 1; }
+    else if (padKey === "L") { playSnare(t); playCowbell(t, true); hits.S = 1; hits.C = 1; isLock = true; }
+    else if (padKey === "H") { playHat(t, true); hits.O = 1; }
+    window.LockIn3D?.feedAudioHits?.(hits, isLock);
+    if (hits.K || hits.S) window.LockIn3D?.pulseBeat?.(isLock);
+    if (btnEl) {
+      btnEl.classList.add("fired");
+      window.setTimeout(() => btnEl.classList.remove("fired"), 130);
+    }
+    if (navigator.vibrate) navigator.vibrate(isLock ? 16 : 9);
   }
 
   function scheduleStep(step, time) {
@@ -244,6 +268,7 @@
       window.clearInterval(schedulerTimer);
       schedulerTimer = null;
       document.querySelectorAll("#beatPads span").forEach((p) => p.classList.remove("hit", "hit-lock"));
+      document.querySelectorAll("#stepStrip span").forEach((s) => s.classList.remove("on", "on-lock"));
       playBtn?.classList.remove("playing");
       if (playIcon) playIcon.textContent = "▶";
       if (playLabel) playLabel.textContent = "PLAY";
@@ -403,6 +428,12 @@
       currentPattern = btn.dataset.pattern;
       document.querySelectorAll("#patternRow .pat-btn").forEach((b) => b.classList.toggle("active", b === btn));
       if (navigator.vibrate) navigator.vibrate(10);
+    });
+
+    document.getElementById("drumPadRow")?.addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest("button[data-pad]");
+      if (!btn) return;
+      fireManualPad(btn.dataset.pad, btn);
     });
 
     document.getElementById("timerToggleBtn")?.addEventListener("click", toggleTimer);

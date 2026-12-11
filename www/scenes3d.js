@@ -1669,15 +1669,24 @@ function boot3D() {
     }
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureRunning(); });
+
+  // Warm-up single frame for all 3 stages so spring tab sliding never reveals a blank WebGL canvas
+  window.requestAnimationFrame(() => {
+    const t0 = performance.now() * 0.001;
+    deck?.resize(); deck?.render(0.016, t0);
+    audioStage?.resize(); audioStage?.render(0.016, t0);
+    skillCD?.resize(); skillCD?.render(0.016, t0);
+  });
   ensureRunning();
 
   window.LockIn3D = {
     setActiveTab(tab) {
       activeTab = tab;
       window.LockInStageBG?.setActiveTab?.(tab);
-      if (tab === "calendar") deck?.resize();
-      if (tab === "studio") audioStage?.resize();
-      if (tab === "history") { skillCD?.resize(); skillCD?.replayPop(); }
+      const tNow = performance.now() * 0.001;
+      if (tab === "calendar") { deck?.resize(); deck?.render(0.016, tNow); }
+      if (tab === "studio") { audioStage?.resize(); audioStage?.render(0.016, tNow); }
+      if (tab === "history") { skillCD?.resize(); skillCD?.replayPop(); skillCD?.render(0.016, tNow); }
       ensureRunning();
     },
     setThemeEnergy: (l) => deck?.setThemeEnergy(l),

@@ -18,5 +18,6 @@ android/.idea/
 *.keystore
 key.properties
 
-# Local built release APKs (upload to GitHub Releases instead)
+# Local built release APKs & desktop phone preview wrapper
 *.apk
+www/preview-xiaomi15.html

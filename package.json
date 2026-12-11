@@ -1,6 +1,6 @@
 {
   "name": "lock-in",
-  "version": "3.6.1",
+  "version": "3.8.0",
   "private": true,
   "description": "LOCK IN — Locking 舞者的 3D 黑胶练习日历与 Funk 节奏实验室 Android App",
   "scripts": {

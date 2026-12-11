@@ -1,5 +1,5 @@
 import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL } from './cards-config.js';
-import { getMergedCardPool, escapeHtml } from './custom-cards.js';
+import { getMergedCardPool, EXTRA_MODELS, escapeHtml } from './custom-cards.js?v=46';
 import { createSoundController } from './sound.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -251,6 +251,7 @@ const preloadedImages = [
   'assets/brand/stage-optical-dark.webp',
   MASCOT_CONFIG.image,
   ...CARD_POOL.flatMap((c) => [c.fullArtImage, c.character?.image].filter(Boolean)),
+  ...EXTRA_MODELS.map((m) => m.character.image),
 ].map((src) => {
   const img = new Image();
   img.src = src;
@@ -1000,6 +1001,36 @@ function buildCardBackMarkup() {
   );
 }
 
+function mqSpan(text) {
+  const safe = escapeHtml(text || '');
+  return `<span class="mq-box"><span class="mq-track"><span class="mq-orig">${safe}</span></span></span>`;
+}
+
+function applyCardMarquees(root) {
+  if (!root) return;
+  requestAnimationFrame(() => {
+    root.querySelectorAll('.mq-box').forEach((box) => {
+      if (box.offsetWidth <= 0) return;
+      const track = box.querySelector('.mq-track');
+      const orig = box.querySelector('.mq-orig');
+      if (!track || !orig) return;
+      box.classList.remove('is-marquee');
+      track.querySelectorAll('.mq-dup').forEach((d) => d.remove());
+      if (orig.scrollWidth > box.clientWidth + 2) {
+        const dup = document.createElement('span');
+        dup.className = 'mq-dup';
+        dup.setAttribute('aria-hidden', 'true');
+        dup.textContent = orig.textContent;
+        track.appendChild(dup);
+        const shift = Math.ceil(orig.offsetWidth + 20);
+        box.style.setProperty('--mq-shift', `${shift}px`);
+        box.style.setProperty('--mq-dur', `${Math.max(4.5, shift / 26).toFixed(2)}s`);
+        box.classList.add('is-marquee');
+      }
+    });
+  });
+}
+
 function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) {
   const edges = '<i class="card-edge"></i><i class="card-edge"></i><i class="card-edge"></i>';
   const back = buildCardBackMarkup();
@@ -1025,10 +1056,10 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
     `<i class="foil-glare"></i>` +
     `<div class="card-plaque">` +
     `<div class="card-head-row">` +
-    `<b class="card-title">${escapeHtml(cardDef.name)}</b>` +
+    `<b class="card-title">${mqSpan(cardDef.name)}</b>` +
     `<span class="card-tag">${escapeHtml(cardDef.tag)}</span>` +
     `</div>` +
-    `<p class="card-trait">${escapeHtml(cardDef.trait || '')}</p>` +
+    `<p class="card-trait">${mqSpan(cardDef.trait || '')}</p>` +
     `<div class="card-foot-row">` +
     `<span class="card-serial">NO. ${escapeHtml(cardDef.serial)}</span>` +
     `<span class="card-rarity"><i class="rarity-gems">${escapeHtml(cardDef.rarityMark)}</i> ${escapeHtml(cardDef.rarityLabel)}</span>` +
@@ -1148,6 +1179,7 @@ function flipCard(cardObj, { silentBanner = false } = {}) {
   }
 
   sound.call('cardFlip', def.rarity, cardObj.slot);
+  applyCardMarquees(cardObj.el);
   spawnFlipBurst(cardObj);
   triggerStageImpact(def.rarity);
 
@@ -1386,6 +1418,7 @@ function spawnShowcaseCard(def, foilLabel = null) {
   el.innerHTML = buildCardMarkup(def, { foilVariant });
   el.style.zIndex = '45';
   scene.append(el);
+  applyCardMarquees(el);
 
   showcaseCard = {
     el,
