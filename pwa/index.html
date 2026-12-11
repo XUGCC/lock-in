@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#171714" />
+    <meta name="description" content="LOCK IN — Locking 舞者的离线 3D 黑胶练习日历与 Funk 节奏实验室 PWA。" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="LOCK IN" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+    <link rel="stylesheet" href="./styles.css?v=55" />
+    <title>LOCK IN｜Locking 练习日历</title>
+  </head>
+  <body>
+    <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Kinetic Stamp Slam Celebration Overlay -->
+    <div id="stampOverlay" class="stamp-overlay" hidden aria-hidden="true">
+      <div class="stamp-card">
+        <span class="stamp-kicker">GROOVE SEALED</span>
+        <strong>LOCKED IN!</strong>
+        <small id="stampSub">VINYL PRESSED</small>
+      </div>
+    </div>
+
+    <main class="app-shell">
+      <header class="app-header" id="top">
+        <a class="brand-lockup" href="#top" data-view-target="calendar" aria-label="LOCK IN">
+          <span class="brand-mark" aria-hidden="true">L!</span>
+          <span class="brand-word">LOCK IN</span>
+        </a>
+        <div class="header-actions">
+          <button id="headerLabPill" class="lab-live-pill" type="button" data-view-target="studio" hidden>
+            <i class="live-dot" aria-hidden="true"></i>
+            <span id="headerLabTime">00:00</span>
+          </button>
+          <button id="headerDemoBtn" class="header-chip" type="button" hidden>载入示例</button>
+          <div class="header-streak" title="连续打卡天数">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg>
+            <strong id="streakStat">0</strong>
+          </div>
+        </div>
+      </header>
+
+      <!-- ==================== Animate-UI Spring TabsContents Track ==================== -->
+      <div class="tabs-viewport" id="tabsViewport">
+        <div class="tabs-track" id="tabsTrack">
+      <!-- ==================== TAB 1: 黑胶 & 月历 (作品集动态杂志唱片首屏) ==================== -->
+      <div class="view active" data-view="calendar">
+        <section class="hero-stage-shell" aria-label="3D 黑胶唱片机作品集首屏">
+          <div class="turntable-stage editorial-hero" id="hero3dStage">
+            <!-- Interactive Kinetic Vinyl Wave + Syne Marquee Backdrop -->
+            <canvas id="heroBgCanvas" class="stage-bg-canvas" aria-hidden="true"></canvas>
+
+            <!-- Top Swiss Editorial Masthead (JetBrains Mono) -->
+            <div class="editorial-masthead" aria-hidden="true">
+              <span>NO.01 // LOCKING ARCHIVE</span>
+              <span>SIDE A · 33⅓ STEREO</span>
+            </div>
+
+            <!-- Squared-Up Centered 3D SL-1200 Turntable (tap to spin / drag to scratch) -->
+            <canvas id="turntableCanvas" class="gl-canvas"></canvas>
+            <div class="gl-fallback" aria-hidden="true"><div class="fallback-vinyl"><span>L!</span></div></div>
+
+            <!-- Bottom Swiss Vinyl Sleeve Editorial Title Band (Syne 800 + JetBrains Mono) -->
+            <div class="editorial-footer-band" aria-hidden="true">
+              <div class="editorial-title-col">
+                <h1 class="editorial-h1">LOCK<em>IN.</em></h1>
+                <span class="editorial-edition">VOL.26</span>
+              </div>
+              <div class="editorial-meta-col">
+                <b>DAILY VINYL LOG</b>
+                <small>TAP DECK · SCRATCH TO GROOVE</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-deck-bar">
+            <div class="quick-stats-ribbon" aria-label="本周练习概览">
+              <article title="本周分钟">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+                <strong id="minutesStat">0</strong><small>MIN</small>
+              </article>
+              <article class="yellow" title="本周天数">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+                <strong id="daysStat">0</strong><small>DAYS</small>
+              </article>
+              <article class="red" title="平均状态">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4L21 9.3l-4.5 4.3 1.1 6.4L12 17l-5.6 3 1.1-6.4L3 9.3l6.4-.9L12 3z" fill="currentColor"/></svg>
+                <strong id="energyStat">—</strong><small>FLOW</small>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="calendar-panel" id="calendar" aria-label="月练习日历">
+          <div class="calendar-card" id="calendarCard">
+            <canvas id="calFxCanvas" class="cal-fx-canvas" aria-hidden="true"></canvas>
+            <div class="calendar-head">
+              <div class="cal-month-row">
+                <strong id="calendarMonth"></strong>
+                <div class="month-pills">
+                  <span title="次数">◎<b id="monthSessions">0</b></span>
+                  <span title="分钟">◷<b id="monthMinutes">0</b></span>
+                </div>
+              </div>
+              <div class="calendar-nav" aria-label="切换月份">
+                <button id="prevMonth" type="button" aria-label="上个月">‹</button>
+                <button id="todayMonth" type="button" aria-label="回到本月">●</button>
+                <button id="nextMonth" type="button" aria-label="下个月">›</button>
+              </div>
+            </div>
+
+            <div class="weekday-row" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="月练习日历"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== TAB 2: FUNK LAB 3D 节奏实验室 (单屏切换) ==================== -->
+      <div class="view" data-view="studio">
+        <section class="studio-shell" id="studio" aria-label="Funk 节奏实验室">
+          <!-- Shared Full-width 3D Audio-Reactive Boombox Stage + Kinetic Sonic Backdrop -->
+          <div class="audio-3d-stage" id="audio3dStage">
+            <canvas id="audioBgCanvas" class="stage-bg-canvas" aria-hidden="true"></canvas>
+            <div class="stage-masthead" aria-hidden="true">
+              <span>M90 // FUNK SYNTH DECK</span>
+              <span>STEREO LAB</span>
+            </div>
+            <canvas id="audio3dCanvas" class="gl-canvas"></canvas>
+            <div class="audio-hud-bar">
+              <span class="hud-bpm"><strong id="labBpmValue">112</strong><small>BPM</small></span>
+              <div class="beat-dots" id="beatPads" aria-hidden="true">
+                <span data-beat="0">1</span>
+                <span data-beat="1">2</span>
+                <span data-beat="2">3</span>
+                <span data-beat="3">4</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Segmented Sub-Mode Switcher (Icon-first!) -->
+          <div class="seg-tabs tri" id="studioSubTabs" role="tablist">
+            <button type="button" class="seg-btn active" data-sub="beat">♫ 节拍</button>
+            <button type="button" class="seg-btn" data-sub="combo">✦ 盲盒</button>
+            <button type="button" class="seg-btn" data-sub="craft">✎ 制卡</button>
+          </div>
+
+          <!-- Sub-panel A: Beat Machine + Live Drum Pads + Compact Timer -->
+          <div class="sub-pane active" data-sub-pane="beat">
+            <div class="compact-card beat-deck-card">
+              <div class="pattern-row" id="patternRow" role="group" aria-label="节奏型">
+                <button type="button" class="pat-btn active" data-pattern="classic">LOCK</button>
+                <button type="button" class="pat-btn" data-pattern="soul">SOUL</button>
+                <button type="button" class="pat-btn" data-pattern="break">BREAK</button>
+                <button type="button" class="pat-btn" data-pattern="click">CLICK</button>
+              </div>
+
+              <!-- Live 8-step beat progress bar -->
+              <div class="step-strip" id="stepStrip" aria-hidden="true">
+                <span data-s="0">1</span><span data-s="1">&amp;</span>
+                <span data-s="2">2</span><span data-s="3">&amp;</span>
+                <span data-s="4">3</span><span data-s="5">&amp;</span>
+                <span data-s="6">4</span><span data-s="7">&amp;</span>
+              </div>
+
+              <div class="bpm-slider-row">
+                <button id="bpmMinus" type="button" class="step-btn">−</button>
+                <input id="bpmSlider" type="range" min="75" max="150" value="112" aria-label="调节 BPM" />
+                <button id="bpmPlus" type="button" class="step-btn">＋</button>
+              </div>
+
+              <div class="bpm-presets">
+                <button type="button" data-bpm-preset="96">96</button>
+                <button type="button" data-bpm-preset="112">112</button>
+                <button type="button" data-bpm-preset="122">122</button>
+                <button type="button" id="tapTempoBtn" class="tap-btn">TAP</button>
+              </div>
+
+              <!-- Interactive Live Funk Drum Pads (Tap to fire real Boombox hits!) -->
+              <div class="drum-pad-row" id="drumPadRow" role="group" aria-label="即兴鼓垫">
+                <button type="button" class="drum-pad pad-kick" data-pad="K"><b>KICK</b><small>低音</small></button>
+                <button type="button" class="drum-pad pad-snare" data-pad="S"><b>SNARE</b><small>军鼓</small></button>
+                <button type="button" class="drum-pad pad-lock" data-pad="L"><b>LOCK!</b><small>锁点</small></button>
+                <button type="button" class="drum-pad pad-hat" data-pad="H"><b>HI-HAT</b><small>镲片</small></button>
+              </div>
+
+              <button id="beatPlayBtn" type="button" class="primary-cta">
+                <span id="beatPlayIcon" aria-hidden="true">▶</span>
+                <span id="beatPlayLabel">PLAY</span>
+              </button>
+            </div>
+
+            <div class="compact-card timer-strip">
+              <div class="timer-left">
+                <span id="timerStateTag" class="mini-tag">◷</span>
+                <strong id="timerDisplay">00:00</strong>
+              </div>
+              <div class="timer-btns">
+                <button id="timerToggleBtn" type="button" class="pill-btn yellow" aria-label="开始或暂停计时">▶</button>
+                <button id="timerResetBtn" type="button" class="pill-btn ghost" aria-label="重置计时">↺</button>
+                <button id="timerLogBtn" type="button" class="pill-btn red" aria-label="结束并打卡">✓</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-panel B: Authentic Original Prism Holo Pack (3-Card Portrait Edition) -->
+          <div class="sub-pane" data-sub-pane="combo">
+            <div class="prism-iframe-wrap">
+              <iframe
+                id="prismPackFrame"
+                class="prism-iframe"
+                src="./prism/index.html?v=46"
+                title="LOCK IN 全息元素盲盒"
+                allow="autoplay"
+              ></iframe>
+            </div>
+          </div>
+
+          <!-- Sub-panel C: Custom Card Workbench (自制卡片工作台) -->
+          <div class="sub-pane" data-sub-pane="craft">
+            <div class="prism-iframe-wrap">
+              <iframe
+                id="prismStudioFrame"
+                class="prism-iframe"
+                src="./prism/studio.html?v=47"
+                title="LOCK IN 自制卡片工作台"
+              ></iframe>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== TAB 3: 极速单屏打卡 ==================== -->
+      <div class="view" data-view="record">
+        <section class="record-shell" id="log" aria-label="记录练习">
+          <div class="record-banner">
+            <div class="record-banner-left">
+              <span class="mini-spin-disc" aria-hidden="true"><b>L!</b></span>
+              <h2 id="record-title">LOG <em>SESSION</em></h2>
+            </div>
+            <span id="editBadge" class="edit-badge" hidden>EDIT</span>
+          </div>
+
+          <form id="practiceForm" class="record-cockpit">
+            <!-- Row 1: Date + Duration + Quick chips -->
+            <div class="row-date-dur">
+              <input id="practiceDate" name="practiceDate" type="date" aria-label="日期" required />
+              <div class="dur-input-wrap">
+                <input id="duration" name="duration" type="number" inputmode="numeric" min="5" max="480" value="60" aria-label="时长（分钟）" required />
+                <span>MIN</span>
+              </div>
+            </div>
+            <div class="duration-presets" id="durationPresets">
+              <button type="button" data-min="15">15</button>
+              <button type="button" data-min="30">30</button>
+              <button type="button" data-min="45">45</button>
+              <button type="button" data-min="60" class="active">60</button>
+              <button type="button" data-min="90">90</button>
+              <button type="button" data-min="120">120</button>
+            </div>
+
+            <!-- Row 2: Skills Grid (flex-grows to fill viewport cleanly) -->
+            <div class="form-block skill-block">
+              <div class="block-label"><span class="ico-badge blue">⌁</span><small id="skillCountHint">已选 2 项</small></div>
+              <div class="skill-picker" id="skillPicker" role="group"></div>
+            </div>
+
+            <!-- Row 3: Body Flow -->
+            <div class="form-block">
+              <div class="block-label"><span class="ico-badge red">✦</span><output id="energyLabel"></output></div>
+              <div class="energy-picker" id="energyPicker" role="group"></div>
+            </div>
+
+            <!-- Row 4: Practice Focus Mode (Replaces removed Daily Song — zero expand!) -->
+            <div class="form-block">
+              <div class="block-label"><span class="ico-badge gold">◎</span><small>练习重心</small></div>
+              <div class="focus-picker" id="focusPicker" role="group" aria-label="练习重心">
+                <button type="button" class="focus-btn active" data-focus="基本功">基本功</button>
+                <button type="button" class="focus-btn" data-focus="律动">律动</button>
+                <button type="button" class="focus-btn" data-focus="编排">编排</button>
+                <button type="button" class="focus-btn" data-focus="即兴">即兴</button>
+              </div>
+            </div>
+
+            <!-- Row 5: Practice Tempo BPM (Single-line quick chips + inline input) -->
+            <div class="form-block">
+              <div class="bpm-inline-row" id="recordBpmRow">
+                <span class="ico-badge ink">♫</span>
+                <button type="button" data-rec-bpm="96">96</button>
+                <button type="button" data-rec-bpm="108">108</button>
+                <button type="button" data-rec-bpm="116">116</button>
+                <button type="button" data-rec-bpm="124">124</button>
+                <div class="rec-bpm-input-wrap">
+                  <input id="sessionBpm" name="sessionBpm" type="number" inputmode="numeric" min="40" max="240" placeholder="BPM" aria-label="练习 BPM" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 6: Quick Note Tags + 1-line Note -->
+            <div class="form-block note-block">
+              <div class="quick-note-tags" id="quickNoteTags" role="group" aria-label="快捷笔记标签">
+                <button type="button" data-note-tag="卡点稳">＋卡点稳</button>
+                <button type="button" data-note-tag="核心紧">＋核心紧</button>
+                <button type="button" data-note-tag="音乐性">＋音乐性</button>
+                <button type="button" data-note-tag="提速突破">＋提速</button>
+              </div>
+              <input id="practiceNote" class="compact-note-input" name="practiceNote" type="text" maxlength="300" placeholder="✎ 练习笔记（可选）" autocomplete="off" />
+            </div>
+
+            <p id="formMessage" class="form-message-inline" role="status" aria-live="polite"></p>
+
+            <div class="form-submit-row">
+              <button id="cancelEdit" class="pill-btn ghost" type="button" hidden>×</button>
+              <button id="saveButton" class="primary-cta submit-cta" type="submit">
+                <span>✓</span>
+                <strong id="saveButtonText">LOCK IN</strong>
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- ==================== TAB 4: 3D 洞察 & 练习轨迹 ==================== -->
+      <div class="view" data-view="history">
+        <section class="history-shell" id="history" aria-label="数据洞察与练习轨迹">
+          <!-- Full-bleed 3D Skill Jewel-Case CD & Dynamic Skill-Tinted Optical Backdrop -->
+          <div class="insights-3d-stage" id="insights3dStage">
+            <canvas id="insightsBgCanvas" class="stage-bg-canvas" aria-hidden="true"></canvas>
+            <div class="stage-masthead" aria-hidden="true">
+              <span>ARCHIVE // SKILL DISC</span>
+              <span id="totalHoursBadge">0.0 HRS</span>
+            </div>
+            <canvas id="insights3dCanvas" class="gl-canvas"></canvas>
+            <div class="insights-hud-bar">
+              <div class="cd-stage-pill" id="cdStageBadge">L! LOCK · 0 MIN</div>
+              <div class="backup-mini">
+                <button id="exportButton" type="button" title="导出 JSON">⇩</button>
+                <label title="导入 JSON">
+                  ⇧<input id="importInput" type="file" accept="application/json,.json" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="seg-tabs" id="historySubTabs" role="tablist">
+            <button type="button" class="seg-btn active" data-sub="insights">◈ 洞察</button>
+            <button type="button" class="seg-btn" data-sub="sessions">☰ 轨迹</button>
+          </div>
+
+          <!-- Sub-panel A: KPIs + Top 5 Matrix (1 Screen!) -->
+          <div class="sub-pane active" data-sub-pane="insights">
+            <div class="insight-kpi-grid">
+              <div class="kpi-tile" title="总打卡"><small>◎</small><strong id="kpiSessions">0</strong></div>
+              <div class="kpi-tile" title="最长连续"><small>⚡</small><strong id="kpiBestStreak">0D</strong></div>
+              <div class="kpi-tile" title="王牌动作"><small>★</small><strong id="kpiTopSkill">—</strong></div>
+            </div>
+
+            <div class="analytics-compact-card">
+              <div class="analytics-head"><span>◎ 元素 CD 库 · 点击切碟</span><small id="sparklineTotal">7D · 0 MIN</small></div>
+              <div id="skillMatrix" class="skill-matrix"></div>
+            </div>
+          </div>
+
+          <!-- Sub-panel B: Filterable Sessions List -->
+          <div class="sub-pane" data-sub-pane="sessions">
+            <div class="filter-row" id="filterRow" role="group" aria-label="筛选动作"></div>
+            <div id="historyList" class="history-list" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+        </div>
+      </div>
+
+      <!-- ==================== 4-TAB 底部导航 ==================== -->
+      <nav class="bottom-nav" id="bottomNav" aria-label="页面导航">
+        <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
+        <button type="button" class="nav-item active" data-view-target="calendar" aria-label="黑胶日历">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/><path d="M12 6.5a5.5 5.5 0 0 1 5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <small>黑胶</small>
+        </button>
+        <button type="button" class="nav-item" data-view-target="studio" aria-label="3D 节拍实验室">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-4M9 19V7M14 16v-6M19 18V5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>
+          <small>节拍</small>
+        </button>
+        <button type="button" class="nav-item" data-view-target="record" aria-label="打卡记录">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></svg>
+          <small>打卡</small>
+        </button>
+        <button type="button" class="nav-item" data-view-target="history" aria-label="3D 洞察与轨迹">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16v-5M12 16V7M18 16v-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>
+          <small>轨迹</small>
+        </button>
+      </nav>
+    </main>
+
+    <!-- 日历点击弹出的底部抽屉 (Bottom Sheet Drawer，不撑长页面!) -->
+    <div id="daySheetBackdrop" class="sheet-backdrop" hidden>
+      <section id="daySheet" class="day-sheet" role="dialog" aria-modal="true" aria-label="当日练习详情">
+        <div class="sheet-handle" id="daySheetHandle"><span></span></div>
+        <div id="calendarDetail" class="sheet-content"></div>
+      </section>
+    </div>
+
+    <!-- 自定义动作弹窗 -->
+    <dialog id="customSkillDialog" class="custom-skill-dialog">
+      <button id="closeCustomSkill" class="dialog-close" type="button" aria-label="关闭">×</button>
+      <div class="custom-icon-preview" aria-hidden="true">✣</div>
+      <h2>自定义元素</h2>
+      <form id="customSkillForm" class="custom-skill-form">
+        <input id="customSkillName" type="text" maxlength="24" placeholder="例如：Leo Walk / Skeeter Rabbit" autocomplete="off" required />
+        <button type="submit" aria-label="添加">✓</button>
+      </form>
+      <p id="customSkillMessage" class="custom-skill-message" role="status"></p>
+      <div id="customSkillList" class="custom-skill-list"></div>
+      <button id="openCardStudioBtn" type="button" class="studio-jump-btn">✦ 打开自制卡片工作台 · 配卡面入盲盒</button>
+    </dialog>
+
+    <!-- 统一风格确认弹窗 -->
+    <dialog id="confirmDialog" class="confirm-dialog">
+      <p class="hud-eyebrow red">CONFIRM ACTION</p>
+      <h3 id="confirmTitle">确认操作</h3>
+      <p id="confirmBody" class="confirm-body"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" type="button" class="pill-btn ghost">取消</button>
+        <button id="confirmOk" type="button" class="pill-btn danger">确认</button>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="./vendor/gsap.min.js"></script>
+    <script src="./skills-data.js?v=36"></script>
+    <script src="./stage-bg.js?v=41"></script>
+    <script type="module" src="./scenes3d.js?v=37"></script>
+    <script src="./funk-lab.js?v=44"></script>
+    <script src="./app.js?v=51"></script>
+    <script src="./pwa-ios.js?v=1"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "LOCK IN — Locking 3D 黑胶练舞日历",
+  "short_name": "LOCK IN",
+  "description": "面向 Locking 舞者的离线 3D 黑胶练习日历、Funk 鼓机与全息元素盲盒 PWA。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#171714",
+  "theme_color": "#171714",
+  "lang": "zh-CN",
+  "categories": ["lifestyle", "music", "fitness"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
