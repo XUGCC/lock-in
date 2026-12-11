@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN" data-studio-light="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LOCK IN · 全息元素盲盒</title>
+  <link rel="stylesheet" href="src/styles.css?v=36">
+</head>
+<body>
+  <h1 class="sr-only">LOCK IN 全息元素盲盒</h1>
+
+  <!-- 暗房光学玻璃三维舞台（仅保留黑色暗房场景） -->
+  <main class="stage" id="stage">
+    <div class="stage-backdrop" aria-hidden="true">
+      <img
+        class="stage-backdrop-img stage-backdrop-dark"
+        src="assets/brand/stage-optical-dark.webp"
+        width="1920"
+        height="1080"
+        alt=""
+        fetchpriority="high"
+        decoding="async"
+      >
+      <i class="stage-vignette"></i>
+    </div>
+    <i class="stage-spotlight" aria-hidden="true"></i>
+    <i class="stage-grain" aria-hidden="true"></i>
+    <i class="pack-aura" id="packAura" aria-hidden="true"></i>
+    <i class="ground-shadow" id="groundShadow" aria-hidden="true"></i>
+
+    <div class="scene" id="scene">
+      <!-- 袋口内侧彩虹光流层 -->
+      <div class="jet-anchor" id="jetAnchor" aria-hidden="true">
+        <svg class="light-jet" id="lightJet" viewBox="0 0 100 76"></svg>
+      </div>
+
+      <!-- 立体镀铝复合膜补充包（原版 0.69:1 修长比例） -->
+      <div class="pack" id="pack">
+        <div class="pouch-face front" aria-hidden="true">
+          <span class="tear-label" id="tearLabel">◀ TEAR SEAL ⟶</span>
+          <i class="tear-guide"></i>
+          <span class="lip-shadow"><i class="foil-lip" id="bodyLip"></i></span>
+
+          <div class="pouch-foil-frame">
+            <div class="pouch-header">
+              <b class="brand-mark" id="brandLogo">LOCK IN</b>
+              <span class="edition-tag" id="editionTag">COBALT · CBL-01</span>
+            </div>
+            <i class="pouch-halo-ring"></i>
+          </div>
+
+          <div class="mascot-slot" id="mascotSlot"></div>
+
+          <div class="pouch-footer">
+            <div class="pouch-foot-row">
+              <span class="pack-foot left" id="footLeft">SERIES 01 // LOCKING</span>
+              <span class="pack-foot right" id="footRight">3 FOIL CARDS</span>
+            </div>
+            <span class="pack-micro-spec" id="microSpec">METALLIZED EDITION · HOLO GUARANTEED</span>
+          </div>
+        </div>
+
+        <div class="pouch-face back" aria-hidden="true">
+          <i class="back-fin"></i>
+          <div class="back-print-box">
+            <b class="brand-mark back-mark" id="backLogo">LOCK IN</b>
+            <p class="back-blurb" id="backBlurb">16 Locking Move Sprites<br>Holo Foil or Higher Guaranteed</p>
+            <span class="back-spec" id="backSpec">AUTHENTIC MYLAR FOIL PACK · LOCK IN 2026</span>
+          </div>
+          <i class="back-barcode"></i>
+        </div>
+
+        <!-- 12 段可弯曲撕条容器 -->
+        <div class="tear-flap" id="tearFlap" aria-hidden="true"></div>
+
+        <!-- 扩大热区的交互抓取按钮 -->
+        <button
+          class="grab-zone"
+          id="grabZone"
+          type="button"
+          aria-label="补充包（含 3 张 Locking 元素卡牌）。按住顶部封口横向拖动撕开包装，或轻点拆包。"
+        ></button>
+      </div>
+    </div>
+
+    <!-- 纸屑、撕口火花与翻牌冲击波画布 -->
+    <canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
+  </main>
+
+  <!-- 底部手势轻提示 & 仅开包后显示的 LOCK IN 风格双操作栏 -->
+  <div class="bottom-chrome">
+    <p class="gesture-hint" id="gestureHint">按住封口横向拖动撕开</p>
+
+    <footer class="neo-dock" id="controlConsole" aria-label="抽卡操作" hidden>
+      <button class="neo-btn neo-btn-red" id="logComboBtn" type="button">✓ 带入打卡</button>
+      <button class="neo-btn neo-btn-gold" id="againBtn" type="button">↻ 再来一包</button>
+    </footer>
+  </div>
+
+  <p class="sr-only" id="liveStatus" aria-live="polite"></p>
+
+  <script type="module" src="src/main.js?v=41"></script>
+</body>
+</html>

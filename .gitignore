@@ -17,3 +17,6 @@ android/.idea/
 *.jks
 *.keystore
 key.properties
+
+# Local built release APKs (upload to GitHub Releases instead)
+*.apk

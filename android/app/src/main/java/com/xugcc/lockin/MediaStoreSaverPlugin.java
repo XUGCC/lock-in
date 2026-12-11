@@ -13,11 +13,15 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /**
- * 将一张 Base64 编码的 JPEG/PNG 图片写入 Android 系统相册（MediaStore）。
- * 用于"把 App 私有目录里的照片另存到系统相册"。
+ * 原生文件保存插件：
+ * 1. saveImage: 将 Base64 图片写入系统相册（Pictures/LOCK IN）
+ * 2. saveJsonFile: 将 JSON 备份写入系统下载目录（Download/LOCK IN）
  */
 @CapacitorPlugin(name = "MediaStoreSaver")
 public class MediaStoreSaverPlugin extends Plugin {
@@ -32,7 +36,6 @@ public class MediaStoreSaverPlugin extends Plugin {
         String mime = call.getString("mimeType", "image/jpeg");
         String fileName = call.getString("fileName", "lockin_" + System.currentTimeMillis() + ".jpg");
 
-        // 去除可能的前缀 data:image/jpeg;base64,
         int comma = data.indexOf(',');
         String raw = comma >= 0 ? data.substring(comma + 1) : data;
 
@@ -77,6 +80,68 @@ public class MediaStoreSaverPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("uri", item.toString());
             call.resolve(result);
+        } catch (Exception e) {
+            call.reject(e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void saveJsonFile(PluginCall call) {
+        String content = call.getString("content");
+        if (content == null || content.isEmpty()) {
+            call.reject("content is required");
+            return;
+        }
+        String fileName = call.getString("fileName", "lock-in-backup.json");
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                values.put(MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/LOCK IN");
+                values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                Uri item = getContext().getContentResolver().insert(collection, values);
+                if (item == null) {
+                    call.reject("MediaStore Downloads insert failed");
+                    return;
+                }
+                try (OutputStream os = getContext().getContentResolver().openOutputStream(item)) {
+                    if (os == null) {
+                        call.reject("openOutputStream returned null");
+                        return;
+                    }
+                    os.write(bytes);
+                }
+                ContentValues pending = new ContentValues();
+                pending.put(MediaStore.Downloads.IS_PENDING, 0);
+                getContext().getContentResolver().update(item, pending, null, null);
+
+                JSObject result = new JSObject();
+                result.put("uri", item.toString());
+                result.put("path", "Download/LOCK IN/" + fileName);
+                call.resolve(result);
+            } else {
+                File dir = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "LOCK IN");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    call.reject("Failed to create Downloads/LOCK IN directory");
+                    return;
+                }
+                File outFile = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+                JSObject result = new JSObject();
+                result.put("uri", Uri.fromFile(outFile).toString());
+                result.put("path", outFile.getAbsolutePath());
+                call.resolve(result);
+            }
         } catch (Exception e) {
             call.reject(e.getMessage(), e);
         }

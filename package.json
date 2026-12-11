@@ -1,8 +1,8 @@
 {
   "name": "lock-in",
-  "version": "1.0.0",
+  "version": "3.6.1",
   "private": true,
-  "description": "LOCK IN — Locking 练习打卡 PWA，封装为 Android App",
+  "description": "LOCK IN — Locking 舞者的 3D 黑胶练习日历与 Funk 节奏实验室 Android App",
   "scripts": {
     "android:sync": "npx cap sync android",
     "android:open": "npx cap open android",

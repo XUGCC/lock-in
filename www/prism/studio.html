@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN" data-studio-light="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LOCK IN · 自制卡片工作台</title>
+  <link rel="stylesheet" href="src/styles.css?v=42">
+  <link rel="stylesheet" href="src/studio.css?v=42">
+</head>
+<body class="studio-body">
+  <div class="workbench">
+    <!-- 顶部：暗房 3D 全息实时预览舞台 -->
+    <section class="preview-stage" id="previewStage" aria-label="自制卡片 3D 实时预览">
+      <div class="preview-bg" aria-hidden="true">
+        <img src="assets/brand/stage-optical-dark.webp" alt="" decoding="async">
+        <i class="preview-vignette"></i>
+        <i class="preview-spotlight"></i>
+      </div>
+
+      <div class="preview-hud-top">
+        <span class="hud-pill" id="poolCountBadge">卡池 16 张</span>
+        <span class="hud-pill rarity-pill" id="previewRarityBadge">★★★ ULTRA</span>
+      </div>
+
+      <div class="preview-card-mount" id="previewCardMount"></div>
+
+      <div class="preview-hud-bottom">
+        <span class="preview-tip">拖动卡面看全息与眼神</span>
+        <button type="button" class="hud-pill new-btn" id="newCardBtn" hidden>＋ 新建</button>
+      </div>
+    </section>
+
+    <!-- 中部：文字信息 + 三维外观预设组合器 + 已入池自制卡 -->
+    <section class="editor-scroll" id="editorScroll">
+      <!-- 若打卡里有尚未配卡的自定义元素，提供一键导入 -->
+      <div class="pending-skills-bar" id="pendingSkillsBar" hidden>
+        <span class="pending-label">打卡元素待配卡</span>
+        <div class="pending-chips" id="pendingSkillChips"></div>
+      </div>
+
+      <!-- 1. 卡片文字信息（一键组合不会覆盖） -->
+      <div class="studio-card">
+        <div class="section-head">
+          <strong>卡片文字</strong>
+          <small>一键组合保留文字不变</small>
+        </div>
+
+        <div class="text-row-top">
+          <input id="cardNameInput" type="text" maxlength="24" placeholder="动作名称（如 Knee Drop）" autocomplete="off" />
+          <input id="cardTagInput" type="text" maxlength="12" value="CUSTOM" placeholder="标签" autocomplete="off" />
+        </div>
+
+        <div class="tag-presets" id="tagPresets" role="group" aria-label="快捷分类标签"></div>
+
+        <input id="cardTraitInput" class="trait-input" type="text" maxlength="36" placeholder="动作特色（可选，如：膝盖急落 · Funk Drop）" autocomplete="off" />
+        <p class="form-msg" id="studioMsg" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- 2. 卡体 / 卡面 / 3D 模型 自由组合面板 -->
+      <div class="studio-card combiner-card">
+        <div class="combiner-tabs" id="combinerTabs" role="tablist">
+          <button type="button" class="comb-tab active" data-part="frame">
+            <b>卡体</b><small id="frameCurrentName">珠光虹金</small>
+          </button>
+          <button type="button" class="comb-tab" data-part="window">
+            <b>卡面</b><small id="windowCurrentName">红金圣殿</small>
+          </button>
+          <button type="button" class="comb-tab" data-part="model">
+            <b>模型</b><small id="modelCurrentName">挂锁本尊</small>
+          </button>
+        </div>
+
+        <div class="preset-grid" id="presetGrid" role="listbox" aria-label="外观素材预设"></div>
+      </div>
+
+      <!-- 3. 已入池的自制卡片列表 -->
+      <div class="studio-card pool-card" id="myPoolCard">
+        <div class="section-head">
+          <strong>已入池自制卡 <em id="customCountNum">0</em></strong>
+          <small>点击可编辑 · 盲盒等概率抽中</small>
+        </div>
+        <div class="my-pool-list" id="myPoolList"></div>
+      </div>
+    </section>
+
+    <!-- 底部固定操作栏（LOCK IN 统一 Neo-Funk 风格） -->
+    <footer class="studio-dock">
+      <button type="button" class="neo-btn neo-btn-gold" id="randomComboBtn">🎲 一键组合</button>
+      <button type="button" class="neo-btn neo-btn-red" id="saveCardBtn">✓ 加入卡池</button>
+    </footer>
+  </div>
+
+  <div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/studio.js?v=42"></script>
+</body>
+</html>

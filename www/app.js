@@ -5,15 +5,26 @@ const CUSTOM_SKILL_ICON = "✣";
 const CUSTOM_SKILL_LIMIT = 20;
 const DEFAULT_ALBUM_COVER = "./default-album-cover.webp";
 const NETEASE_LOOKUP_ENDPOINT = "https://api.injahow.cn/meting/?server=netease&type=song&id=";
-const SKILLS = [
+
+const SKILLS = (window.LockInSkills?.LIST || [
   { name: "Lock", icon: "L!" },
   { name: "Point", icon: "→" },
   { name: "Wrist Roll", icon: "↻" },
+  { name: "Up Lock", icon: "↑" },
+  { name: "Pace", icon: "⇄" },
+  { name: "Groove", icon: "≈" },
   { name: "Scooby Doo", icon: "S" },
   { name: "Stop & Go", icon: "▮▶" },
-  { name: "Groove", icon: "≈" },
+  { name: "Skeeter Rabbit", icon: "⚡" },
+  { name: "Leo Walk", icon: "⇶" },
+  { name: "Kick Walk", icon: "↗" },
+  { name: "Pimp Walk", icon: "◈" },
+  { name: "Alpha", icon: "α" },
+  { name: "Which-a-Way", icon: "↔" },
+  { name: "Double Lock", icon: "‼" },
   { name: "Freestyle", icon: "✦" },
-];
+]);
+
 const ENERGY_LEVELS = [
   { label: "轻松热身", short: "轻", symbol: "○" },
   { label: "有点慢热", short: "热", symbol: "◔" },
@@ -21,23 +32,25 @@ const ENERGY_LEVELS = [
   { label: "状态很棒", short: "燃", symbol: "◕" },
   { label: "全场最佳", short: "炸", symbol: "●" },
 ];
+
 const ALL_FILTER = "__all__";
 
+// DOM
 const dateInput = document.querySelector("#practiceDate");
 const durationInput = document.querySelector("#duration");
-// 笔记输入框已移除（UI 精简），以空值对象代替以保持其余逻辑不崩
-const noteInput = { value: "" };
+const durationPresets = document.querySelector("#durationPresets");
+const noteInput = document.querySelector("#practiceNote");
 const songTitleInput = document.querySelector("#songTitle");
 const songArtistInput = document.querySelector("#songArtist");
-// BPM 手动输入框已移除（位置让给保存按钮），以空值对象代替
-const songBpmInput = { value: "" };
+const songBpmInput = document.querySelector("#songBpm");
 const songUrlInput = document.querySelector("#songUrl");
 const songLinkState = document.querySelector("#songLinkState");
 const songPreview = document.querySelector("#songPreview");
 const songCover = document.querySelector("#songCover");
 const songPreviewTitle = document.querySelector("#songPreviewTitle");
-const songPreviewArtist = document.querySelector("#songPreviewArtist");
 const songLookupStatus = document.querySelector("#songLookupStatus");
+const songExpandArea = document.querySelector("#songExpandArea");
+const toggleSongDrawerBtn = document.querySelector("#toggleSongDrawer");
 const form = document.querySelector("#practiceForm");
 const skillPicker = document.querySelector("#skillPicker");
 const energyPicker = document.querySelector("#energyPicker");
@@ -47,27 +60,48 @@ const filterRow = document.querySelector("#filterRow");
 const formMessage = document.querySelector("#formMessage");
 const calendarGrid = document.querySelector("#calendarGrid");
 const calendarDetail = document.querySelector("#calendarDetail");
-// EDIT 徽章已移除，以空值对象代替以保持编辑状态逻辑不崩
-const editBadge = { hidden: true };
+const editBadge = document.querySelector("#editBadge");
 const cancelEditButton = document.querySelector("#cancelEdit");
-const saveButton = document.querySelector("#saveButton");
+const saveButtonText = document.querySelector("#saveButtonText");
 const customSkillDialog = document.querySelector("#customSkillDialog");
 const customSkillForm = document.querySelector("#customSkillForm");
 const customSkillInput = document.querySelector("#customSkillName");
 const customSkillList = document.querySelector("#customSkillList");
 const customSkillMessage = document.querySelector("#customSkillMessage");
 const toast = document.querySelector("#toast");
+const headerDemoBtn = document.querySelector("#headerDemoBtn");
+const heroSongLine = document.querySelector("#heroSongLine");
+const stampOverlay = document.querySelector("#stampOverlay");
+const stampSub = document.querySelector("#stampSub");
 
+// Bottom Sheet Day Drawer
+const daySheetBackdrop = document.querySelector("#daySheetBackdrop");
+const daySheet = document.querySelector("#daySheet");
+const daySheetHandle = document.querySelector("#daySheetHandle");
+
+// Confirm Dialog
+const confirmDialog = document.querySelector("#confirmDialog");
+const confirmTitle = document.querySelector("#confirmTitle");
+const confirmBody = document.querySelector("#confirmBody");
+const confirmCancel = document.querySelector("#confirmCancel");
+const confirmOk = document.querySelector("#confirmOk");
+
+// Native Bridge
+const _cap = window.Capacitor;
+const mediaStoreSaver = _cap && _cap.Plugins ? _cap.Plugins.MediaStoreSaver : null;
+const isNativeEnv = Boolean(_cap && _cap.isNativePlatform && _cap.isNativePlatform());
+
+// State
 let customSkills = loadCustomSkills();
 let records = loadRecords();
 let dailySongs = loadDailySongs();
+
 let selectedSkills = new Set(["Lock", "Groove"]);
 let selectedEnergy = 4;
 let activeFilter = ALL_FILTER;
 let selectedCalendarDate = localDate();
 let calendarCursor = monthStart(new Date());
 let editingId = null;
-let justStampedDate = null;
 let toastTimer = null;
 let todayLiveContext = null;
 let calendarDropTimeline = null;
@@ -76,345 +110,355 @@ let currentSongCover = DEFAULT_ALBUM_COVER;
 let currentSongId = "";
 let songLookupTimer = null;
 let songLookupToken = 0;
+let activeView = "calendar";
+let selectedInsightSkill = "";
 
 dateInput.value = localDate();
 
+/* ===== Utilities ===== */
 function localDate(date = new Date()) {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
+function dateFromIso(s) { return new Date(`${s}T12:00:00`); }
+function monthStart(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+function weekStart(d = new Date()) {
+  const r = new Date(d);
+  r.setHours(0, 0, 0, 0);
+  r.setDate(r.getDate() - ((r.getDay() + 6) % 7));
+  return r;
+}
+function shiftDate(s, days) {
+  const d = dateFromIso(s);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+function formatMonth(d) { return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long" }).format(d); }
+function formatDate(s, opts = { month: "numeric", day: "numeric", weekday: "short" }) {
+  return new Intl.DateTimeFormat("zh-CN", opts).format(dateFromIso(s));
+}
+function createId() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+function escapeHtml(v) {
+  return String(v).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c]);
+}
+function haptic(p = 10) { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} }
+function motionEnabled() { return Boolean(window.gsap) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
-function dateFromIso(dateString) {
-  return new Date(`${dateString}T12:00:00`);
+/* ===== Confirm Modal ===== */
+function openConfirmDialog({ title = "确认操作", body = "", okText = "确认", danger = true }) {
+  return new Promise((resolve) => {
+    confirmTitle.textContent = title;
+    confirmBody.textContent = body;
+    confirmOk.textContent = okText;
+    confirmOk.className = `pill-btn ${danger ? "danger" : "yellow"}`;
+    const done = (res) => {
+      confirmOk.removeEventListener("click", onOk);
+      confirmCancel.removeEventListener("click", onCancel);
+      confirmDialog.removeEventListener("cancel", onCancel);
+      if (confirmDialog.open) confirmDialog.close();
+      resolve(res);
+    };
+    const onOk = () => done(true);
+    const onCancel = (e) => { if (e) e.preventDefault(); done(false); };
+    confirmOk.addEventListener("click", onOk);
+    confirmCancel.addEventListener("click", onCancel);
+    confirmDialog.addEventListener("cancel", onCancel);
+    confirmDialog.showModal();
+  });
 }
 
-function monthStart(date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function loadRecords() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isRecord).map(normalizeRecord).sort(sortRecords);
-  } catch {
-    return [];
+/* ===== Bottom Sheet Day Drawer ===== */
+function openDaySheet(date) {
+  selectedCalendarDate = date;
+  renderCalendar();
+  renderCalendarDetail();
+  daySheetBackdrop.hidden = false;
+  if (motionEnabled()) {
+    window.gsap.fromTo(daySheetBackdrop, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+    window.gsap.fromTo(daySheet, { y: "100%" }, { y: "0%", duration: 0.34, ease: "back.out(1.1)" });
+    const items = daySheet.querySelectorAll(".song-card, .day-session, .empty-day");
+    if (items.length) {
+      window.gsap.fromTo(items, { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.28, stagger: 0.05, delay: 0.12, ease: "power2.out", clearProps: "transform,opacity,visibility" });
+    }
   }
 }
 
-function cleanSkillName(value) {
-  return String(value || "").trim().replace(/\s+/g, " ").slice(0, 24);
+function closeDaySheet() {
+  if (daySheetBackdrop.hidden) return;
+  if (motionEnabled()) {
+    window.gsap.to(daySheet, { y: "100%", duration: 0.22, ease: "power2.in" });
+    window.gsap.to(daySheetBackdrop, { opacity: 0, duration: 0.22, onComplete: () => { daySheetBackdrop.hidden = true; } });
+  } else {
+    daySheetBackdrop.hidden = true;
+  }
 }
 
+daySheetBackdrop?.addEventListener("click", (e) => { if (e.target === daySheetBackdrop) closeDaySheet(); });
+daySheetHandle?.addEventListener("click", closeDaySheet);
+
+/* ===== Celebratory Kinetic Stamp Slam + Confetti ===== */
+function playStampCelebration(subtitle) {
+  fireConfettiBurst();
+  if (!stampOverlay || !motionEnabled()) return;
+  stampSub.textContent = subtitle || "VINYL PRESSED";
+  stampOverlay.hidden = false;
+  const card = stampOverlay.querySelector(".stamp-card");
+  window.gsap.killTweensOf([stampOverlay, card]);
+  window.gsap.set(stampOverlay, { clearProps: "transform", scale: 1, x: 0, y: 0 });
+  const tl = window.gsap.timeline({
+    onComplete: () => {
+      stampOverlay.hidden = true;
+      window.gsap.set(stampOverlay, { clearProps: "transform,opacity,visibility" });
+      window.gsap.set(card, { clearProps: "transform,opacity,visibility" });
+    },
+  });
+  tl.fromTo(stampOverlay, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.14 })
+    .fromTo(card, { scale: 2.3, rotation: -18, autoAlpha: 0 }, { scale: 1, rotation: -6, autoAlpha: 1, duration: 0.34, ease: "back.out(1.7)" }, 0)
+    .to(card, { scale: 1.06, duration: 0.18, yoyo: true, repeat: 1 })
+    .to(card, { autoAlpha: 0, scale: 0.88, duration: 0.24, delay: 0.25 })
+    .to(stampOverlay, { autoAlpha: 0, duration: 0.24 }, "<");
+}
+
+function fireConfettiBurst() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const canvas = document.getElementById("fxCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const colors = ["#f5ca45", "#e5482f", "#30449e", "#fff9eb", "#171714"];
+  const pieces = [];
+  const ox = window.innerWidth * 0.5;
+  const oy = window.innerHeight * 0.3;
+  for (let i = 0; i < 60; i += 1) {
+    const a = (Math.PI * 2 * i) / 60 + (Math.random() - 0.5) * 0.35;
+    const sp = 3.5 + Math.random() * 9;
+    pieces.push({
+      x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3.5,
+      w: 6 + Math.random() * 7, h: 4 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.3,
+      color: colors[i % colors.length], life: 1,
+    });
+  }
+  function step() {
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    let alive = 0;
+    pieces.forEach((p) => {
+      if (p.life <= 0) return;
+      alive += 1;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.vx *= 0.985; p.rot += p.vrot; p.life -= 0.018;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    if (alive > 0) window.requestAnimationFrame(step);
+    else ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+  window.requestAnimationFrame(step);
+}
+
+/* ===== Storage ===== */
+function cleanSkillName(v) { return String(v || "").trim().replace(/\s+/g, " ").slice(0, 24); }
 function loadCustomSkills() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(CUSTOM_SKILLS_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    const baseNames = new Set(SKILLS.map((skill) => skill.name.toLocaleLowerCase()));
-    return [...new Set(parsed
-      .filter((name) => typeof name === "string")
-      .map(cleanSkillName)
-      .filter((name) => name && !baseNames.has(name.toLocaleLowerCase())))]
-      .slice(0, CUSTOM_SKILL_LIMIT);
-  } catch {
-    return [];
-  }
+    const p = JSON.parse(localStorage.getItem(CUSTOM_SKILLS_KEY) || "[]");
+    if (!Array.isArray(p)) return [];
+    const base = new Set(SKILLS.map((s) => s.name.toLocaleLowerCase()));
+    return [...new Set(p.filter((n) => typeof n === "string").map(cleanSkillName).filter((n) => n && !base.has(n.toLocaleLowerCase())))].slice(0, CUSTOM_SKILL_LIMIT);
+  } catch { return []; }
 }
-
-function saveCustomSkills() {
-  localStorage.setItem(CUSTOM_SKILLS_KEY, JSON.stringify(customSkills));
-}
-
-function normalizeBpm(value) {
-  const bpm = Number(value);
-  return Number.isInteger(bpm) && bpm >= 40 && bpm <= 240 ? bpm : null;
-}
-
-function normalizeCoverUrl(value) {
-  const raw = String(value || "").trim();
+function saveCustomSkills() { localStorage.setItem(CUSTOM_SKILLS_KEY, JSON.stringify(customSkills)); }
+function normalizeBpm(v) { const n = Number(v); return Number.isInteger(n) && n >= 40 && n <= 240 ? n : null; }
+function normalizeCoverUrl(v) {
+  const raw = String(v || "").trim();
   if (!raw || /(?:^|\/)default-album-cover\.webp(?:[?#]|$)/i.test(raw)) return DEFAULT_ALBUM_COVER;
   if (raw.startsWith("//")) return `https:${raw}`;
   try {
-    const url = new URL(raw, window.location.href);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : DEFAULT_ALBUM_COVER;
-  } catch {
-    return DEFAULT_ALBUM_COVER;
-  }
+    const u = new URL(raw, window.location.href);
+    return ["http:", "https:"].includes(u.protocol) ? u.href : DEFAULT_ALBUM_COVER;
+  } catch { return DEFAULT_ALBUM_COVER; }
 }
-
-function normalizeDailySong(song, date) {
-  if (!song || typeof song !== "object") return null;
-  const title = typeof song.title === "string" ? song.title.trim().slice(0, 100) : "";
-  const artist = typeof song.artist === "string" ? song.artist.trim().slice(0, 120) : "";
-  const url = normalizeNeteaseUrl(song.url || "");
-  if (!title && !artist && !url) return null;
-  return {
-    date,
-    id: /^\d+$/.test(String(song.id || "")) ? String(song.id) : extractNeteaseSongId(url),
-    title: title || "未识别歌名",
-    artist: artist || "未知歌手",
-    coverUrl: normalizeCoverUrl(song.coverUrl),
-    url,
-    bpm: normalizeBpm(song.bpm),
-    updatedAt: typeof song.updatedAt === "string" ? song.updatedAt : new Date().toISOString(),
-  };
-}
-
-function loadDailySongs() {
-  const normalized = {};
+function normalizeNeteaseUrl(v) {
+  const raw = String(v || "").trim();
+  if (!raw) return "";
+  const m = raw.match(/https?:\/\/[^\s，。；、]+/i);
+  if (!m) return "";
   try {
-    const parsed = JSON.parse(localStorage.getItem(DAILY_SONGS_KEY) || "{}");
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      Object.entries(parsed).forEach(([date, song]) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-        const item = normalizeDailySong(song, date);
-        if (item) normalized[date] = item;
-      });
-    }
-  } catch {
-    // Fall through to legacy-record migration.
-  }
-
-  records.forEach((record) => {
-    if (normalized[record.date] || (!record.songTitle && !record.songUrl)) return;
-    const migrated = normalizeDailySong({
-      title: record.songTitle,
-      artist: record.songArtist,
-      coverUrl: record.songCoverUrl,
-      url: record.songUrl,
-      bpm: record.songBpm,
-    }, record.date);
-    if (migrated) normalized[record.date] = migrated;
-  });
-  localStorage.setItem(DAILY_SONGS_KEY, JSON.stringify(normalized));
-  return normalized;
+    const u = new URL(m[0].replace(/[)\]}>]+$/, ""));
+    const h = u.hostname.toLowerCase();
+    const ok = h === "music.163.com" || h.endsWith(".music.163.com") || h === "163cn.tv" || h.endsWith(".163cn.tv") || h === "163.fm" || h.endsWith(".163.fm");
+    return ok && ["http:", "https:"].includes(u.protocol) ? u.href : "";
+  } catch { return ""; }
 }
-
-function saveDailySongs() {
-  localStorage.setItem(DAILY_SONGS_KEY, JSON.stringify(dailySongs));
+function extractNeteaseSongId(v) {
+  let t = String(v || "");
+  for (let i = 0; i < 2; i += 1) { try { t = decodeURIComponent(t); } catch { break; } }
+  if (!/song/i.test(t)) return "";
+  return t.match(/[?&#]id=(\d{3,})/i)?.[1] || t.match(/\/song\/(\d{3,})/i)?.[1] || "";
 }
-
-function dailySongFor(date) {
-  return dailySongs[date] || null;
-}
-
-function syncLegacySongFields(date) {
-  const song = dailySongFor(date);
-  records = records.map((record) => record.date !== date ? record : {
-    ...record,
-    songTitle: song?.title || "",
-    songArtist: song?.artist || "",
-    songCoverUrl: song?.coverUrl || "",
-    songUrl: song?.url || "",
-    songBpm: song?.bpm || null,
-  });
-  saveRecords();
-}
-
-function isRecord(record) {
+function isRecord(r) {
   return Boolean(
-    record &&
-    typeof record.id === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(record.date) &&
-    Number.isInteger(record.minutes) &&
-    record.minutes >= 5 &&
-    record.minutes <= 480 &&
-    Array.isArray(record.skills) &&
-    record.skills.length > 0 &&
-    record.skills.every((skill) => typeof skill === "string" && Boolean(skill.trim())) &&
-    Number.isInteger(record.energy) &&
-    record.energy >= 1 &&
-    record.energy <= 5
+    r && typeof r.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
+    Number.isInteger(r.minutes) && r.minutes >= 5 && r.minutes <= 480 &&
+    Array.isArray(r.skills) && r.skills.length > 0 &&
+    Number.isInteger(r.energy) && r.energy >= 1 && r.energy <= 5
   );
 }
-
-function normalizeRecord(record) {
+function normalizeRecord(r) {
   return {
-    ...record,
-    skills: [...new Set(record.skills.map(cleanSkillName).filter(Boolean))].slice(0, 30),
-    note: typeof record.note === "string" ? record.note.slice(0, 300) : "",
-    songTitle: typeof record.songTitle === "string" ? record.songTitle.slice(0, 100) : "",
-    songArtist: typeof record.songArtist === "string" ? record.songArtist.slice(0, 120) : "",
-    songCoverUrl: typeof record.songCoverUrl === "string" ? normalizeCoverUrl(record.songCoverUrl) : "",
-    songUrl: normalizeNeteaseUrl(record.songUrl || ""),
-    songBpm: normalizeBpm(record.songBpm),
+    ...r,
+    skills: [...new Set(r.skills.map(cleanSkillName).filter(Boolean))].slice(0, 30),
+    note: typeof r.note === "string" ? r.note.slice(0, 300) : "",
+    songTitle: typeof r.songTitle === "string" ? r.songTitle.slice(0, 100) : "",
+    songArtist: typeof r.songArtist === "string" ? r.songArtist.slice(0, 120) : "",
+    songCoverUrl: typeof r.songCoverUrl === "string" ? normalizeCoverUrl(r.songCoverUrl) : "",
+    songUrl: normalizeNeteaseUrl(r.songUrl || ""),
+    songBpm: normalizeBpm(r.songBpm),
   };
 }
-
-function sortRecords(a, b) {
-  return `${b.date}-${b.createdAt || ""}`.localeCompare(`${a.date}-${a.createdAt || ""}`);
+function sortRecords(a, b) { return `${b.date}-${b.createdAt || ""}`.localeCompare(`${a.date}-${a.createdAt || ""}`); }
+function loadRecords() {
+  try {
+    const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(p) ? p.filter(isRecord).map(normalizeRecord).sort(sortRecords) : [];
+  } catch { return []; }
 }
-
-function saveRecords() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+function saveRecords() { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+function normalizeDailySong(s, date) {
+  if (!s || typeof s !== "object") return null;
+  const title = typeof s.title === "string" ? s.title.trim().slice(0, 100) : "";
+  const artist = typeof s.artist === "string" ? s.artist.trim().slice(0, 120) : "";
+  const url = normalizeNeteaseUrl(s.url || "");
+  if (!title && !artist && !url) return null;
+  return {
+    date, id: /^\d+$/.test(String(s.id || "")) ? String(s.id) : extractNeteaseSongId(url),
+    title: title || "未识别歌名", artist: artist || "未知歌手",
+    coverUrl: normalizeCoverUrl(s.coverUrl), url, bpm: normalizeBpm(s.bpm),
+    updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString(),
+  };
 }
-
-function createId() {
-  return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+function loadDailySongs() {
+  const norm = {};
+  try {
+    const p = JSON.parse(localStorage.getItem(DAILY_SONGS_KEY) || "{}");
+    if (p && typeof p === "object" && !Array.isArray(p)) {
+      Object.entries(p).forEach(([d, s]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        const item = normalizeDailySong(s, d);
+        if (item) norm[d] = item;
+      });
+    }
+  } catch {}
+  records.forEach((r) => {
+    if (norm[r.date] || (!r.songTitle && !r.songUrl)) return;
+    const m = normalizeDailySong({ title: r.songTitle, artist: r.songArtist, coverUrl: r.songCoverUrl, url: r.songUrl, bpm: r.songBpm }, r.date);
+    if (m) norm[r.date] = m;
+  });
+  localStorage.setItem(DAILY_SONGS_KEY, JSON.stringify(norm));
+  return norm;
 }
-
-function weekStart(date = new Date()) {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
-  return result;
+function saveDailySongs() { localStorage.setItem(DAILY_SONGS_KEY, JSON.stringify(dailySongs)); }
+function dailySongFor(date) { return dailySongs[date] || null; }
+function syncLegacySongFields(date) {
+  const song = dailySongFor(date);
+  records = records.map((r) => (r.date !== date ? r : {
+    ...r, songTitle: song?.title || "", songArtist: song?.artist || "",
+    songCoverUrl: song?.coverUrl || "", songUrl: song?.url || "", songBpm: song?.bpm || null,
+  }));
+  saveRecords();
 }
-
-function formatMonth(date) {
-  return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long" }).format(date);
-}
-
-function formatDate(dateString, options = { month: "numeric", day: "numeric", weekday: "short" }) {
-  return new Intl.DateTimeFormat("zh-CN", options).format(dateFromIso(dateString));
-}
-
-function shiftDate(dateString, days) {
-  const date = dateFromIso(dateString);
-  date.setDate(date.getDate() + days);
-  return localDate(date);
-}
-
 function skillInfo(name) {
-  const builtIn = SKILLS.find((skill) => skill.name === name);
-  return builtIn ? { ...builtIn, custom: false } : { name, icon: CUSTOM_SKILL_ICON, custom: true };
+  const b = SKILLS.find((s) => s.name === name);
+  return b ? { ...b, custom: false } : { name, icon: CUSTOM_SKILL_ICON, custom: true };
 }
-
 function selectableSkills() {
-  return [...SKILLS.map((skill) => ({ ...skill, custom: false })), ...customSkills.map((name) => skillInfo(name))];
+  return [...SKILLS.map((s) => ({ ...s, custom: false })), ...customSkills.map((n) => skillInfo(n))];
 }
 
-function normalizeNeteaseUrl(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const match = raw.match(/https?:\/\/[^\s，。；、]+/i);
-  if (!match) return "";
-  try {
-    const url = new URL(match[0].replace(/[)\]}>]+$/, ""));
-    const host = url.hostname.toLowerCase();
-    const allowed = host === "music.163.com" || host.endsWith(".music.163.com") || host === "163cn.tv" || host.endsWith(".163cn.tv") || host === "163.fm" || host.endsWith(".163.fm");
-    return allowed && ["http:", "https:"].includes(url.protocol) ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-
-function extractNeteaseSongId(value) {
-  let text = String(value || "");
-  for (let index = 0; index < 2; index += 1) {
-    try { text = decodeURIComponent(text); } catch { break; }
-  }
-  if (!/song/i.test(text)) return "";
-  return text.match(/[?&#]id=(\d{3,})/i)?.[1] || text.match(/\/song\/(\d{3,})/i)?.[1] || "";
-}
-
+/* ===== Netease Lookup ===== */
 async function fetchNeteaseSong(songId) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 9000);
+  const ctrl = new AbortController();
+  const t = window.setTimeout(() => ctrl.abort(), 9000);
   try {
-    const response = await fetch(`${NETEASE_LOOKUP_ENDPOINT}${encodeURIComponent(songId)}`, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("lookup-failed");
-    const payload = await response.json();
-    const song = Array.isArray(payload) ? payload[0] : null;
-    if (!song?.name) throw new Error("song-not-found");
-    return {
-      id: String(songId),
-      title: String(song.name).trim().slice(0, 100),
-      artist: String(song.artist || "未知歌手").trim().slice(0, 120),
-      coverUrl: normalizeCoverUrl(song.pic),
-    };
-  } finally {
-    window.clearTimeout(timeout);
-  }
+    const res = await fetch(`${NETEASE_LOOKUP_ENDPOINT}${encodeURIComponent(songId)}`, { headers: { Accept: "application/json" }, signal: ctrl.signal });
+    if (!res.ok) throw new Error("fail");
+    const data = await res.json();
+    const s = Array.isArray(data) ? data[0] : null;
+    if (!s?.name) throw new Error("not-found");
+    return { id: String(songId), title: String(s.name).trim().slice(0, 100), artist: String(s.artist || "未知歌手").trim().slice(0, 120), coverUrl: normalizeCoverUrl(s.pic) };
+  } finally { window.clearTimeout(t); }
 }
 
-async function resolveNeteaseSongId(value) {
-  const directId = extractNeteaseSongId(value);
-  if (directId) return directId;
-  const normalized = normalizeNeteaseUrl(value);
-  if (!normalized) return "";
+async function resolveNeteaseSongId(val) {
+  const direct = extractNeteaseSongId(val);
+  if (direct) return direct;
+  const norm = normalizeNeteaseUrl(val);
+  if (!norm) return "";
   let host = "";
-  try { host = new URL(normalized).hostname.toLowerCase(); } catch { return ""; }
+  try { host = new URL(norm).hostname.toLowerCase(); } catch { return ""; }
   if (!host.endsWith("163cn.tv") && !host.endsWith("163.fm")) return "";
-
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  const ctrl = new AbortController();
+  const t = window.setTimeout(() => ctrl.abort(), 8000);
   try {
-    const response = await fetch(`https://unshorten.me/json/${normalized}`, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) return "";
-    const payload = await response.json();
-    return payload?.success ? extractNeteaseSongId(payload.resolved_url || "") : "";
-  } catch {
-    return "";
-  } finally {
-    window.clearTimeout(timeout);
-  }
+    const res = await fetch(`https://unshorten.me/json/${norm}`, { headers: { Accept: "application/json" }, signal: ctrl.signal });
+    if (!res.ok) return "";
+    const data = await res.json();
+    return data?.success ? extractNeteaseSongId(data.resolved_url || "") : "";
+  } catch { return ""; } finally { window.clearTimeout(t); }
 }
 
-function renderSongPreview(state = "auto", message = "") {
+function renderSongPreview(state = "auto", msg = "") {
   const title = songTitleInput.value.trim();
   const artist = songArtistInput.value.trim();
-  const hasSong = Boolean(title || artist || songUrlInput.value.trim());
-  songPreviewTitle.textContent = title || "今天最喜欢";
-  songPreviewArtist.textContent = artist || (hasSong ? "未知歌手" : "等待一首歌");
+  const has = Boolean(title || artist || songUrlInput.value.trim());
+  songPreviewTitle.textContent = title ? `${title}${artist ? ` · ${artist}` : ""}` : "今日最爱歌曲";
   delete songCover.dataset.fallbackApplied;
   songCover.src = currentSongCover || DEFAULT_ALBUM_COVER;
-  songPreview.dataset.state = state === "auto" ? (hasSong ? "ready" : "empty") : state;
-  songLookupStatus.textContent = message || (hasSong ? "★ 今日唯一一首" : "↗ 粘贴网易云链接");
-  window.requestAnimationFrame(refreshSongMotions);
+  songPreview.dataset.state = state === "auto" ? (has ? "ready" : "empty") : state;
+  songLookupStatus.textContent = msg || (has ? "★ 今日唯一一首" : "粘贴网易云链接或手填");
 }
 
 function loadSongIntoForm(date) {
-  const song = dailySongFor(date);
-  songTitleInput.value = song?.title || "";
-  songArtistInput.value = song?.artist || "";
-  songUrlInput.value = song?.url || "";
-  songBpmInput.value = song?.bpm || "";
-  currentSongCover = song?.coverUrl || DEFAULT_ALBUM_COVER;
-  currentSongId = song?.id || extractNeteaseSongId(song?.url || "");
+  const s = dailySongFor(date);
+  songTitleInput.value = s?.title || "";
+  songArtistInput.value = s?.artist || "";
+  songUrlInput.value = s?.url || "";
+  songBpmInput.value = s?.bpm || "";
+  currentSongCover = s?.coverUrl || DEFAULT_ALBUM_COVER;
+  currentSongId = s?.id || extractNeteaseSongId(s?.url || "");
   updateSongLinkState();
-  renderSongPreview(song ? "ready" : "empty", song ? "★ 今日唯一一首" : "↗ 粘贴网易云链接");
+  renderSongPreview(s ? "ready" : "empty", s ? "★ 今日唯一一首" : "粘贴网易云链接或手填");
 }
 
 async function recognizeSongLink() {
   const token = ++songLookupToken;
   const raw = songUrlInput.value.trim();
-  const normalized = normalizeNeteaseUrl(raw);
-  if (!raw) {
-    currentSongId = "";
-    currentSongCover = DEFAULT_ALBUM_COVER;
-    renderSongPreview("empty", "↗ 粘贴网易云链接");
-    return null;
-  }
-  if (!normalized) {
-    renderSongPreview("error", "! 仅支持网易云歌曲链接");
-    return null;
-  }
-  renderSongPreview("loading", extractNeteaseSongId(normalized) ? "… 正在识别" : "… 正在解析短链接");
+  const norm = normalizeNeteaseUrl(raw);
+  if (!raw) { currentSongId = ""; currentSongCover = DEFAULT_ALBUM_COVER; renderSongPreview("empty"); return null; }
+  if (!norm) { renderSongPreview("error", "! 仅支持网易云链接"); return null; }
+  renderSongPreview("loading", "… 正在识别歌曲");
   try {
-    const songId = await resolveNeteaseSongId(normalized);
+    const id = await resolveNeteaseSongId(norm);
     if (token !== songLookupToken) return null;
-    if (!songId) throw new Error("song-id-not-found");
-    const song = await fetchNeteaseSong(songId);
+    if (!id) throw new Error("no-id");
+    const s = await fetchNeteaseSong(id);
     if (token !== songLookupToken) return null;
-    currentSongId = song.id;
-    currentSongCover = song.coverUrl || DEFAULT_ALBUM_COVER;
-    songTitleInput.value = song.title;
-    songArtistInput.value = song.artist;
-    songUrlInput.value = normalized;
+    currentSongId = s.id; currentSongCover = s.coverUrl || DEFAULT_ALBUM_COVER;
+    songTitleInput.value = s.title; songArtistInput.value = s.artist; songUrlInput.value = norm;
     updateSongLinkState();
-    renderSongPreview("ready", "✓ 已识别 · 今日唯一一首");
-    return song;
+    renderSongPreview("ready", "✓ 已自动识别");
+    return s;
   } catch {
     if (token !== songLookupToken) return null;
-    currentSongId = extractNeteaseSongId(normalized);
-    currentSongCover = DEFAULT_ALBUM_COVER;
-    renderSongPreview("error", "! 未识别，可手动补充或换完整链接");
+    currentSongId = extractNeteaseSongId(norm); currentSongCover = DEFAULT_ALBUM_COVER;
+    renderSongPreview("error", "! 自动识别失败，可手填");
     return null;
   }
 }
@@ -423,19 +467,7 @@ function scheduleSongLookup() {
   window.clearTimeout(songLookupTimer);
   updateSongLinkState();
   const raw = songUrlInput.value.trim();
-  if (!raw) {
-    songLookupToken += 1;
-    currentSongId = "";
-    currentSongCover = DEFAULT_ALBUM_COVER;
-    songTitleInput.value = "";
-    songArtistInput.value = "";
-    renderSongPreview("empty", "↗ 粘贴网易云链接");
-    return;
-  }
-  currentSongId = "";
-  currentSongCover = DEFAULT_ALBUM_COVER;
-  songTitleInput.value = "";
-  songArtistInput.value = "";
+  if (!raw) { songLookupToken += 1; currentSongId = ""; currentSongCover = DEFAULT_ALBUM_COVER; renderSongPreview("empty"); return; }
   renderSongPreview(normalizeNeteaseUrl(raw) ? "loading" : "error", normalizeNeteaseUrl(raw) ? "… 准备识别" : "! 仅支持网易云链接");
   songLookupTimer = window.setTimeout(recognizeSongLink, 420);
 }
@@ -446,1120 +478,926 @@ function buildDailySongFromForm(date) {
   const url = normalizeNeteaseUrl(songUrlInput.value);
   if (!title && !artist && !url) return null;
   return normalizeDailySong({
-    id: currentSongId || extractNeteaseSongId(url),
-    title,
-    artist,
-    coverUrl: currentSongCover,
-    url,
-    bpm: songBpmInput.value,
-    updatedAt: new Date().toISOString(),
+    id: currentSongId || extractNeteaseSongId(url), title, artist,
+    coverUrl: currentSongCover, url, bpm: songBpmInput.value, updatedAt: new Date().toISOString(),
   }, date);
 }
 
 function updateSongLinkState() {
   const raw = songUrlInput.value.trim();
-  const parsed = normalizeNeteaseUrl(raw);
-  songUrlInput.classList.toggle("invalid", Boolean(raw && !parsed));
-  songLinkState.textContent = raw ? (parsed ? "✓" : "!") : "";
-  songLinkState.classList.toggle("valid", Boolean(parsed));
+  const ok = normalizeNeteaseUrl(raw);
+  songUrlInput.classList.toggle("invalid", Boolean(raw && !ok));
+  songLinkState.textContent = raw ? (ok ? "✓" : "!") : "";
+  songLinkState.classList.toggle("valid", Boolean(ok));
+}
+
+/* ===== Stats & 3D Sync ===== */
+function currentStreak() {
+  const set = new Set(records.map((r) => r.date));
+  let cur = localDate();
+  if (!set.has(cur)) cur = shiftDate(cur, -1);
+  let n = 0;
+  while (set.has(cur)) { n += 1; cur = shiftDate(cur, -1); }
+  return n;
+}
+
+function bestStreakEver() {
+  const dates = [...new Set(records.map((r) => r.date))].sort();
+  if (!dates.length) return 0;
+  let best = 1; let run = 1;
+  for (let i = 1; i < dates.length; i += 1) {
+    if (shiftDate(dates[i - 1], 1) === dates[i]) { run += 1; if (run > best) best = run; }
+    else run = 1;
+  }
+  return best;
+}
+
+function buildSkillStatsMap() {
+  const map = new Map();
+  records.forEach((r) => {
+    const shareMin = Math.max(5, Math.round(r.minutes / Math.max(1, r.skills.length)));
+    r.skills.forEach((name) => {
+      const prev = map.get(name) || { name, sessions: 0, totalMinutes: 0, rawMinutes: 0, lastDate: "", energySum: 0 };
+      prev.sessions += 1;
+      prev.totalMinutes += r.minutes;
+      prev.rawMinutes += shareMin;
+      prev.energySum += r.energy;
+      if (!prev.lastDate || r.date > prev.lastDate) prev.lastDate = r.date;
+      map.set(name, prev);
+    });
+  });
+  return map;
+}
+
+function getSkillCDPayload(name, statsMap) {
+  const info = skillInfo(name);
+  const st = statsMap.get(name) || { sessions: 0, totalMinutes: 0, lastDate: "", energySum: 0 };
+  const avgEnergy = st.sessions ? (st.energySum / st.sessions).toFixed(1) : "—";
+  let rank = "NEW";
+  if (st.totalMinutes >= 300 || st.sessions >= 8) rank = "S";
+  else if (st.totalMinutes >= 150 || st.sessions >= 4) rank = "A";
+  else if (st.totalMinutes >= 60 || st.sessions >= 2) rank = "B";
+  else if (st.sessions >= 1) rank = "C";
+  return {
+    id: info.id || "custom",
+    name: info.name,
+    zh: info.zh || "自定义动作",
+    icon: info.icon || CUSTOM_SKILL_ICON,
+    category: info.category || "CUSTOM",
+    code: info.code || "CUSTOM",
+    accent: info.accent || "#30449e",
+    secondary: info.secondary || "#f5ca45",
+    totalMinutes: st.totalMinutes,
+    sessions: st.sessions,
+    lastDate: st.lastDate ? st.lastDate.slice(5).replace("-", "/") : "—",
+    avgEnergy,
+    rank,
+  };
+}
+
+function selectInsightSkill(name, { animate = true } = {}) {
+  const statsMap = buildSkillStatsMap();
+  selectedInsightSkill = name || "Lock";
+  const payload = getSkillCDPayload(selectedInsightSkill, statsMap);
+  const badge = document.querySelector("#cdStageBadge");
+  if (badge) {
+    badge.textContent = `${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`;
+  }
+  document.querySelectorAll("#skillMatrix .skill-bar-row").forEach((row) => {
+    row.classList.toggle("active", row.dataset.cdSkill === selectedInsightSkill);
+  });
+  window.LockIn3D?.setSelectedSkillCD?.(payload, animate);
+}
+
+function sync3DStage() {
+  const today = localDate();
+  const todayRecs = records.filter((r) => r.date === today);
+  const energy = todayRecs.length ? Math.round(todayRecs.reduce((s, r) => s + r.energy, 0) / todayRecs.length) : (records[0]?.energy || 4);
+  const todaySong = dailySongFor(today);
+  const latestDate = Object.keys(dailySongs).sort().pop();
+  const showcase = todaySong || (latestDate ? dailySongs[latestDate] : null);
+
+  if (heroSongLine) {
+    heroSongLine.textContent = todaySong
+      ? `${todaySong.title} — ${todaySong.artist}${todaySong.bpm ? ` · ${todaySong.bpm} BPM` : ""}`
+      : showcase
+        ? `${showcase.title} — ${showcase.artist}`
+        : "LOCK IN · 3D DECK";
+  }
+
+  window.LockIn3D?.setThemeEnergy?.(energy);
+  window.LockIn3D?.setStreak?.(currentStreak());
+  const bpmBadge = document.querySelector("#heroBpmBadge");
+  const activeBpm = showcase?.bpm || window.LockInLab?.getBpm?.() || 112;
+  if (bpmBadge) bpmBadge.textContent = `${activeBpm} BPM`;
+  if (showcase?.bpm) window.LockIn3D?.setBpm?.(showcase.bpm);
+  window.LockIn3D?.setSongCover?.(showcase?.coverUrl || "", showcase?.title || "");
+
+  // Push currently selected Locking Skill CD telemetry to Tab 4 3D CD Showcase
+  const statsMap = buildSkillStatsMap();
+  const ranked = [...statsMap.values()].sort((a, b) => b.totalMinutes - a.totalMinutes || b.sessions - a.sessions);
+  const targetSkill = selectedInsightSkill && (statsMap.has(selectedInsightSkill) || skillInfo(selectedInsightSkill))
+    ? selectedInsightSkill
+    : (ranked[0]?.name || "Lock");
+  selectedInsightSkill = targetSkill;
+  const payload = getSkillCDPayload(targetSkill, statsMap);
+  const badge = document.querySelector("#cdStageBadge");
+  if (badge) {
+    badge.textContent = `${payload.icon} ${payload.name.toUpperCase()} · ${payload.totalMinutes} MIN`;
+  }
+  window.LockIn3D?.setSelectedSkillCD?.(payload, false);
+}
+
+/* ===== Rendering ===== */
+function renderStats() {
+  const start = weekStart();
+  const weekly = records.filter((r) => dateFromIso(r.date) >= start);
+  const mins = weekly.reduce((s, r) => s + r.minutes, 0);
+  const days = new Set(weekly.map((r) => r.date)).size;
+  const avg = weekly.length ? (weekly.reduce((s, r) => s + r.energy, 0) / weekly.length).toFixed(1) : "—";
+
+  document.querySelector("#minutesStat").textContent = String(mins);
+  document.querySelector("#daysStat").textContent = String(days);
+  document.querySelector("#energyStat").textContent = avg;
+  document.querySelector("#streakStat").textContent = String(currentStreak());
+  if (headerDemoBtn) headerDemoBtn.hidden = records.length > 0;
+  sync3DStage();
 }
 
 function renderSkillPicker() {
-  skillPicker.innerHTML = `${selectableSkills().map((skill) => `
-    <button class="skill-chip${skill.custom ? " custom" : ""}${selectedSkills.has(skill.name) ? " active" : ""}" type="button" data-skill="${escapeHtml(skill.name)}" aria-pressed="${selectedSkills.has(skill.name)}" title="${escapeHtml(skill.name)}">
-      <b aria-hidden="true">${escapeHtml(skill.icon)}</b><small>${escapeHtml(skill.name)}</small>
+  skillPicker.innerHTML = `${selectableSkills().map((s) => `
+    <button class="skill-chip${selectedSkills.has(s.name) ? " active" : ""}" type="button" data-skill="${escapeHtml(s.name)}">
+      <b>${escapeHtml(s.icon)}</b><small>${escapeHtml(s.name)}</small>
     </button>
   `).join("")}
-    <button class="skill-chip add-custom" type="button" data-action="add-custom" aria-label="添加自定义元素" title="添加自定义元素">
-      <b aria-hidden="true">＋</b><small>自定义</small>
-    </button>`;
+    <button class="skill-chip add-custom" type="button" data-action="add-custom"><b>＋</b><small>自定义</small></button>`;
 }
 
 function renderCustomSkillList() {
-  customSkillList.innerHTML = customSkills.length ? customSkills.map((name) => `
-    <div class="custom-skill-row">
-      <span class="custom-symbol" aria-hidden="true">${CUSTOM_SKILL_ICON}</span>
-      <strong>${escapeHtml(name)}</strong>
-      <button type="button" data-remove-custom="${escapeHtml(name)}" aria-label="移除 ${escapeHtml(name)}" title="移除">×</button>
-    </div>
-  `).join("") : '<p class="custom-skill-empty">＋ 还没有自定义元素</p>';
+  customSkillList.innerHTML = customSkills.length ? customSkills.map((n) => `
+    <div class="custom-skill-row"><span>${CUSTOM_SKILL_ICON}</span><strong>${escapeHtml(n)}</strong><button type="button" data-remove-custom="${escapeHtml(n)}">×</button></div>
+  `).join("") : '<p class="custom-skill-empty">还没有自定义元素</p>';
 }
 
 function renderEnergyPicker() {
-  const current = ENERGY_LEVELS[selectedEnergy - 1];
-  energyLabel.textContent = `${current.symbol} ${current.short}`;
-  energyPicker.innerHTML = ENERGY_LEVELS.map((level, index) => {
-    const value = index + 1;
-    return `<button class="energy-button${selectedEnergy === value ? " active" : ""}" type="button" data-energy="${value}" aria-label="状态 ${value} 分：${level.label}" aria-pressed="${selectedEnergy === value}" title="${level.label}">${level.symbol}</button>`;
+  const cur = ENERGY_LEVELS[selectedEnergy - 1];
+  energyLabel.textContent = `${cur.symbol} ${cur.label}`;
+  energyPicker.innerHTML = ENERGY_LEVELS.map((l, idx) => {
+    const v = idx + 1;
+    return `<button class="energy-button${selectedEnergy === v ? " active" : ""}" type="button" data-energy="${v}" title="${l.label}">${l.symbol}</button>`;
   }).join("");
 }
 
-function songCardMarkup(song, date, variant) {
+function syncDurationPresets() {
+  const v = Number(durationInput.value);
+  durationPresets?.querySelectorAll("button[data-min]").forEach((b) => b.classList.toggle("active", Number(b.dataset.min) === v));
+}
+
+function songCardMarkup(song) {
   if (!song) return "";
-  const isLive = date === localDate();
   const tag = song.url ? "a" : "div";
-  const attributes = song.url ? ` href="${escapeHtml(song.url)}" target="_blank" rel="noopener" aria-label="在网易云打开 ${escapeHtml(song.title)}"` : "";
+  const attrs = song.url ? ` href="${escapeHtml(song.url)}" target="_blank" rel="noopener"` : "";
   return `
-    <${tag} class="song-card ${variant}${isLive ? " live-song" : ""}"${attributes}>
-      <div class="album-motion">
-        <span class="album-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♩</i></span>
-        <div class="song-album"><img data-album-cover src="${escapeHtml(song.coverUrl || DEFAULT_ALBUM_COVER)}" alt="" /><span aria-hidden="true">♫</span></div>
-      </div>
+    <${tag} class="song-card"${attrs}>
+      <div class="song-album"><img data-album-cover src="${escapeHtml(song.coverUrl || DEFAULT_ALBUM_COVER)}" alt="" /><span>♫</span></div>
       <div class="song-card-copy">
-        <div class="marquee-line song-card-title"><span data-marquee>${escapeHtml(song.title)}</span></div>
-        <div class="marquee-line song-card-artist"><span data-marquee>${escapeHtml(song.artist)}</span></div>
+        <div class="song-card-title">${escapeHtml(song.title)}</div>
+        <div class="song-card-artist">${escapeHtml(song.artist)}</div>
       </div>
       ${song.bpm ? `<small>${song.bpm}<b>BPM</b></small>` : ""}
-      ${song.url ? '<i class="song-open" aria-hidden="true">↗</i>' : ""}
+      ${song.url ? '<i class="song-open">↗</i>' : ""}
     </${tag}>
   `;
 }
 
-function renderStats() {
-  const start = weekStart();
-  const weekly = records.filter((record) => dateFromIso(record.date) >= start);
-  const minutes = weekly.reduce((total, record) => total + record.minutes, 0);
-  const days = new Set(weekly.map((record) => record.date)).size;
-  const average = weekly.length ? (weekly.reduce((total, record) => total + record.energy, 0) / weekly.length).toFixed(1) : "—";
-  const values = [
-    [document.querySelector("#minutesStat"), String(minutes)],
-    [document.querySelector("#daysStat"), String(days)],
-    [document.querySelector("#energyStat"), average],
-    [document.querySelector("#streakStat"), String(currentStreak())],
-  ];
-  const changed = values.filter(([element, value]) => element.textContent !== value).map(([element]) => element);
-  values.forEach(([element, value]) => { element.textContent = value; });
-  if (motionEnabled() && document.documentElement.classList.contains("motion-ready") && changed.length) {
-    window.gsap.fromTo(changed, { y: -10, scale: 1.22, color: "#e4422f" }, {
-      y: 0,
-      scale: 1,
-      color: "inherit",
-      duration: 0.55,
-      stagger: 0.05,
-      ease: "back.out(1.8)",
-      clearProps: "transform,color",
-    });
-  }
-}
+function renderCalendar({ animateStickers = false, strong = false } = {}) {
+  if (calendarDropTimeline) { calendarDropTimeline.kill(); calendarDropTimeline = null; }
+  if (todayLiveContext) { todayLiveContext.revert(); todayLiveContext = null; }
 
-function currentStreak() {
-  const practiced = new Set(records.map((record) => record.date));
-  let cursor = localDate();
-  if (!practiced.has(cursor)) cursor = shiftDate(cursor, -1);
-  let streak = 0;
-  while (practiced.has(cursor)) {
-    streak += 1;
-    cursor = shiftDate(cursor, -1);
-  }
-  return streak;
-}
-
-function renderCalendar({ animateStickers = false, strong = false, direction = 0 } = {}) {
-  if (calendarDropTimeline) {
-    calendarDropTimeline.kill();
-    calendarDropTimeline = null;
-  }
-  stopTodayLiveMotion();
   const year = calendarCursor.getFullYear();
   const month = calendarCursor.getMonth();
-  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
-  const monthRecords = records.filter((record) => record.date.startsWith(monthPrefix));
+  const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const monthRecs = records.filter((r) => r.date.startsWith(prefix));
   const byDate = new Map();
-  monthRecords.forEach((record) => {
-    if (!byDate.has(record.date)) byDate.set(record.date, []);
-    byDate.get(record.date).push(record);
+  monthRecs.forEach((r) => {
+    if (!byDate.has(r.date)) byDate.set(r.date, []);
+    byDate.get(r.date).push(r);
   });
 
   document.querySelector("#calendarMonth").textContent = formatMonth(calendarCursor);
-  document.querySelector("#monthSessions").textContent = String(monthRecords.length);
-  document.querySelector("#monthMinutes").textContent = String(monthRecords.reduce((total, record) => total + record.minutes, 0));
-  const practicedDates = [...new Set(monthRecords.map((record) => record.date))];
-  document.querySelector("#monthMusic").textContent = String(practicedDates.filter((date) => dailySongFor(date)).length);
+  document.querySelector("#monthSessions").textContent = String(monthRecs.length);
+  document.querySelector("#monthMinutes").textContent = String(monthRecs.reduce((s, r) => s + r.minutes, 0));
+  document.querySelector("#monthMusic").textContent = String([...new Set(monthRecs.map((r) => r.date))].filter((d) => dailySongFor(d)).length);
 
-  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7;
-  const dayCount = new Date(year, month + 1, 0).getDate();
+  const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const count = new Date(year, month + 1, 0).getDate();
   const cells = [];
-  for (let index = 0; index < firstOffset; index += 1) cells.push('<span class="calendar-blank" aria-hidden="true"></span>');
+  for (let i = 0; i < offset; i += 1) cells.push('<span class="calendar-blank"></span>');
 
-  for (let day = 1; day <= dayCount; day += 1) {
-    const date = `${monthPrefix}-${String(day).padStart(2, "0")}`;
-    const dayRecords = byDate.get(date) || [];
-    const minutes = dayRecords.reduce((total, record) => total + record.minutes, 0);
-    const averageEnergy = dayRecords.length ? Math.round(dayRecords.reduce((total, record) => total + record.energy, 0) / dayRecords.length) : 0;
+  const today = localDate();
+  for (let day = 1; day <= count; day += 1) {
+    const date = `${prefix}-${String(day).padStart(2, "0")}`;
+    const dayRecs = byDate.get(date) || [];
+    const avgE = dayRecs.length ? Math.round(dayRecs.reduce((s, r) => s + r.energy, 0) / dayRecs.length) : 0;
     const hasMusic = Boolean(dailySongFor(date));
-    const classes = ["calendar-day"];
-    if (dayRecords.length) classes.push("has-record", `energy-${averageEnergy}`);
-    if (date === localDate()) classes.push("today");
-    if (date === localDate() && dayRecords.length) classes.push("today-live");
-    if (date === selectedCalendarDate) classes.push("selected");
-    if (date === justStampedDate && !motionEnabled()) classes.push("just-stamped");
-    const recordSummary = dayRecords.length ? `，${dayRecords.length} 次练习，共 ${minutes} 分钟` : "，没有记录";
+    const cls = ["calendar-day"];
+    if (dayRecs.length) cls.push("has-record", `energy-${avgE}`);
+    if (date === today) cls.push("today");
+    if (date === today && dayRecs.length) cls.push("today-live");
+    if (date === selectedCalendarDate) cls.push("selected");
+
     cells.push(`
-      <button class="${classes.join(" ")}" type="button" role="gridcell" data-date="${date}" aria-label="${formatDate(date, { month: "long", day: "numeric", weekday: "long" })}${recordSummary}">
+      <button class="${cls.join(" ")}" type="button" data-date="${date}">
         <span class="day-number">${day}</span>
-        ${date === localDate() && dayRecords.length ? '<span class="today-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♩</i></span>' : ""}
-        ${dayRecords.length ? `<span class="groove-sticker" aria-hidden="true"><b>L!</b></span>${hasMusic ? '<i class="day-music-marker" aria-hidden="true">♫</i>' : ""}${dayRecords.length > 1 ? `<em class="session-count" aria-hidden="true">${dayRecords.length}</em>` : ""}` : '<span class="empty-dot" aria-hidden="true"></span>'}
+        ${dayRecs.length
+          ? `<span class="groove-sticker"><b>L!</b></span>${hasMusic ? '<i class="day-music-marker">♫</i>' : ""}${dayRecs.length > 1 ? `<em class="session-count">${dayRecs.length}</em>` : ""}`
+          : '<span class="empty-dot"></span>'}
       </button>
     `);
   }
   calendarGrid.innerHTML = cells.join("");
-  if (animateStickers) {
-    window.requestAnimationFrame(() => {
-      animateMonthHeader(direction);
-      animateCalendarStickers({ strong });
-    });
+
+  if (animateStickers && motionEnabled()) {
+    const stickers = [...calendarGrid.querySelectorAll(".groove-sticker")];
+    if (stickers.length) {
+      calendarDropTimeline = window.gsap.timeline({ onComplete: startTodaySpin });
+      calendarDropTimeline.fromTo(stickers, { y: strong ? -110 : -65, scale: 0.5, rotation: -180, autoAlpha: 0 }, {
+        y: 0, scale: 1, rotation: -7, autoAlpha: 1, duration: strong ? 0.85 : 0.6, ease: "bounce.out", stagger: { each: 0.035, from: "random" },
+      });
+    }
   } else {
-    window.requestAnimationFrame(startTodayLiveMotion);
+    startTodaySpin();
   }
+}
+
+function startTodaySpin() {
+  if (!motionEnabled()) return;
+  const liveVinyl = calendarGrid.querySelector(".calendar-day.today-live .groove-sticker");
+  if (!liveVinyl) return;
+  todayLiveContext = window.gsap.context(() => {
+    window.gsap.to(liveVinyl, { rotation: "+=360", duration: 4.5, repeat: -1, ease: "none", transformOrigin: "50% 50%" });
+  }, liveVinyl);
 }
 
 function renderCalendarDetail() {
-  if (!selectedCalendarDate) {
-    calendarDetail.replaceChildren();
-    window.requestAnimationFrame(refreshSongMotions);
-    return;
-  }
-  const dayRecords = records.filter((record) => record.date === selectedCalendarDate);
+  const dayRecs = records.filter((r) => r.date === selectedCalendarDate);
   const daySong = dailySongFor(selectedCalendarDate);
-  const dateLabel = formatDate(selectedCalendarDate, { month: "long", day: "numeric", weekday: "short" });
-  if (!dayRecords.length) {
+  const label = formatDate(selectedCalendarDate, { month: "long", day: "numeric", weekday: "short" });
+
+  if (!dayRecs.length) {
     calendarDetail.innerHTML = `
-      ${songCardMarkup(daySong, selectedCalendarDate, "day-song-card")}
+      <div class="day-detail-head"><strong>${escapeHtml(label)}</strong><span>暂无练习</span></div>
+      ${songCardMarkup(daySong)}
       <div class="empty-day">
-        <span>${escapeHtml(dateLabel)}</span>
-        <button type="button" data-action="new" data-date="${selectedCalendarDate}" aria-label="在 ${escapeHtml(dateLabel)} 添加练习" title="添加练习">＋</button>
+        <span>这一天还没有压入黑胶</span>
+        <button type="button" class="pill-btn yellow sm" data-action="new" data-date="${selectedCalendarDate}">＋ 补记一次</button>
       </div>
     `;
-    window.requestAnimationFrame(refreshSongMotions);
     return;
   }
 
-  const total = dayRecords.reduce((sum, record) => sum + record.minutes, 0);
+  const total = dayRecs.reduce((s, r) => s + r.minutes, 0);
   calendarDetail.innerHTML = `
-    <div class="day-detail-head"><strong>${escapeHtml(dateLabel)}</strong><span>◷ ${total}</span></div>
-    ${songCardMarkup(daySong, selectedCalendarDate, "day-song-card")}
+    <div class="day-detail-head"><strong>${escapeHtml(label)}</strong><span>共 ${total} MIN · ${dayRecs.length} 次</span></div>
+    ${songCardMarkup(daySong)}
     <div class="day-session-list">
-      ${dayRecords.map((record) => {
-        return `
-          <article class="day-session">
-            <span class="mini-vinyl energy-${record.energy}" aria-hidden="true">L!</span>
-            <div><strong>${record.minutes}<small>MIN</small></strong><p>${record.skills.map((skill) => escapeHtml(skillInfo(skill).icon)).join(" · ")}</p></div>
-            <button type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="编辑这次练习" title="编辑">✎</button>
-          </article>
-        `;
-      }).join("")}
+      ${dayRecs.map((r) => `
+        <article class="day-session">
+          <span class="mini-vinyl energy-${r.energy}">L!</span>
+          <div>
+            <strong>${r.minutes}<small>MIN</small></strong>
+            <p class="day-skills">${r.skills.map((s) => `${escapeHtml(skillInfo(s).icon)} ${escapeHtml(s)}`).join(" · ")}</p>
+            ${r.note ? `<p class="day-note">${escapeHtml(r.note)}</p>` : ""}
+          </div>
+          <button type="button" data-action="edit" data-id="${escapeHtml(r.id)}">✎</button>
+        </article>
+      `).join("")}
+    </div>
+    <div class="sheet-footer-row">
+      <button type="button" class="pill-btn yellow sm" data-action="new" data-date="${selectedCalendarDate}">＋ 再记一条</button>
     </div>
   `;
-  window.requestAnimationFrame(refreshSongMotions);
+}
+
+function renderInsights() {
+  const totalMin = records.reduce((s, r) => s + r.minutes, 0);
+  document.querySelector("#totalHoursBadge").textContent = `${(totalMin / 60).toFixed(1)} HRS`;
+  document.querySelector("#kpiSessions").textContent = String(records.length);
+  document.querySelector("#kpiBestStreak").textContent = `${bestStreakEver()}D`;
+
+  const statsMap = buildSkillStatsMap();
+  const ranked = [...statsMap.values()].sort((a, b) => b.totalMinutes - a.totalMinutes || b.sessions - a.sessions);
+  document.querySelector("#kpiTopSkill").textContent = ranked.length ? ranked[0].name : "Lock";
+
+  const today = localDate();
+  let sum7 = 0;
+  for (let off = -6; off <= 0; off += 1) {
+    const d = shiftDate(today, off);
+    sum7 += records.filter((r) => r.date === d).reduce((s, r) => s + r.minutes, 0);
+  }
+  document.querySelector("#sparklineTotal").textContent = `7D · ${sum7} MIN`;
+
+  // Always show practiced skills + fill up to 8 clickable CD discs so users can browse elements immediately
+  const seen = new Set(ranked.map((r) => r.name));
+  const list = [...ranked];
+  for (const s of SKILLS) {
+    if (list.length >= Math.max(8, ranked.length)) break;
+    if (!seen.has(s.name)) {
+      list.push({ name: s.name, sessions: 0, totalMinutes: 0, lastDate: "" });
+      seen.add(s.name);
+    }
+  }
+
+  if (!selectedInsightSkill || !seen.has(selectedInsightSkill)) {
+    selectedInsightSkill = list[0]?.name || "Lock";
+  }
+
+  const maxM = Math.max(30, ...list.map((item) => item.totalMinutes));
+  const matrixEl = document.querySelector("#skillMatrix");
+  matrixEl.innerHTML = list.map((item) => {
+    const info = skillInfo(item.name);
+    const pct = item.totalMinutes > 0 ? Math.max(10, Math.round((item.totalMinutes / maxM) * 100)) : 0;
+    const isSel = item.name === selectedInsightSkill;
+    const barColor = info.accent || "#f5ca45";
+    return `
+      <button type="button" class="skill-bar-row${isSel ? " active" : ""}" data-cd-skill="${escapeHtml(item.name)}">
+        <span class="skill-bar-label"><i>${escapeHtml(info.icon)}</i>${escapeHtml(item.name)}</span>
+        <span class="skill-bar-track"><span class="skill-bar-fill" style="width:${pct}%;background:${barColor}"></span></span>
+        <span class="skill-bar-count">${item.totalMinutes > 0 ? `${item.totalMinutes}m` : "0m"}</span>
+      </button>
+    `;
+  }).join("");
+
+  const activePayload = getSkillCDPayload(selectedInsightSkill, statsMap);
+  const badge = document.querySelector("#cdStageBadge");
+  if (badge) {
+    badge.textContent = `${activePayload.icon} ${activePayload.name.toUpperCase()} · ${activePayload.totalMinutes} MIN`;
+  }
+  window.LockIn3D?.setSelectedSkillCD?.(activePayload, false);
 }
 
 function renderFilters() {
-  const names = [...new Set(records.flatMap((record) => record.skills))];
-  const visibleSkills = names.map(skillInfo);
+  const names = [...new Set(records.flatMap((r) => r.skills))];
   if (activeFilter !== ALL_FILTER && !names.includes(activeFilter)) activeFilter = ALL_FILTER;
-  const filters = [{ name: ALL_FILTER, icon: "◎", label: "全部记录", custom: false }, ...visibleSkills.map((skill) => ({ name: skill.name, icon: skill.icon, label: skill.name, custom: skill.custom }))];
-  filterRow.innerHTML = filters.map((filter) => `
-    <button class="filter-button${filter.custom ? " custom-filter" : ""}${activeFilter === filter.name ? " active" : ""}" type="button" data-filter="${escapeHtml(filter.name)}" aria-label="筛选：${escapeHtml(filter.label)}" aria-pressed="${activeFilter === filter.name}" title="${escapeHtml(filter.label)}">${escapeHtml(filter.icon)}${filter.custom ? `<small>${escapeHtml(filter.label)}</small>` : ""}</button>
-  `).join("");
+  const list = [{ name: ALL_FILTER, icon: "ALL" }, ...names.map((n) => skillInfo(n))];
+  filterRow.innerHTML = list.map((f) => `<button class="filter-button${activeFilter === f.name ? " active" : ""}" type="button" data-filter="${escapeHtml(f.name)}">${escapeHtml(f.icon)}</button>`).join("");
 }
 
 function renderHistory() {
-  const visible = activeFilter === ALL_FILTER ? records : records.filter((record) => record.skills.includes(activeFilter));
+  const visible = activeFilter === ALL_FILTER ? records : records.filter((r) => r.skills.includes(activeFilter));
   if (!visible.length) {
-    historyList.innerHTML = '<div class="empty-history"><span aria-hidden="true">◎</span><strong>DROP YOUR FIRST BEAT</strong><a href="#log" data-view-target="record" aria-label="记录第一次练习">＋</a></div>';
-    window.requestAnimationFrame(refreshSongMotions);
+    historyList.innerHTML = '<div class="empty-history"><strong>DROP YOUR FIRST BEAT</strong><button type="button" class="pill-btn yellow" data-view-target="record">＋ 去打卡</button></div>';
     return;
   }
-
-  const renderedSongDates = new Set();
-  historyList.innerHTML = visible.map((record) => {
-    const date = dateFromIso(record.date);
-    const dateMain = `${date.getMonth() + 1}/${date.getDate()}`;
-    const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "short" }).format(date);
-    const skills = record.skills.map((skill) => {
-      const item = skillInfo(skill);
-      return `<span class="${item.custom ? "custom" : ""}" title="${escapeHtml(item.name)}" aria-label="${escapeHtml(item.name)}">${escapeHtml(item.icon)}</span>`;
-    }).join("");
-    const daySong = dailySongFor(record.date);
-    const music = daySong && !renderedSongDates.has(record.date) ? songCardMarkup(daySong, record.date, "record-music") : "";
-    if (daySong) renderedSongDates.add(record.date);
+  const seenSongDates = new Set();
+  historyList.innerHTML = visible.map((r) => {
+    const d = dateFromIso(r.date);
+    const dm = `${d.getMonth() + 1}/${d.getDate()}`;
+    const wd = new Intl.DateTimeFormat("zh-CN", { weekday: "short" }).format(d);
+    const song = dailySongFor(r.date);
+    const music = song && !seenSongDates.has(r.date) ? songCardMarkup(song) : "";
+    if (song) seenSongDates.add(r.date);
     return `
       <article class="history-card">
-        <div class="history-stamp energy-${record.energy}"><span aria-hidden="true">L!</span><b>${dateMain}</b><small>${escapeHtml(weekday)}</small></div>
+        <div class="history-stamp energy-${r.energy}"><span>L!</span><b>${dm}</b><small>${escapeHtml(wd)}</small></div>
         <div class="history-main">
-          <div class="record-meta"><strong>${record.minutes}<small>MIN</small></strong><span aria-label="状态 ${record.energy} 分">${ENERGY_LEVELS[record.energy - 1].symbol}</span></div>
-          <div class="record-skills">${skills}</div>
+          <div class="record-meta"><strong>${r.minutes}<small>MIN</small></strong><span>${ENERGY_LEVELS[r.energy - 1].symbol} ${ENERGY_LEVELS[r.energy - 1].short}</span></div>
+          <div class="record-skills">${r.skills.map((s) => `<span>${escapeHtml(skillInfo(s).icon)} ${escapeHtml(s)}</span>`).join("")}</div>
           ${music}
-          ${record.note ? `<p class="record-note">${escapeHtml(record.note)}</p>` : ""}
+          ${r.note ? `<p class="record-note">${escapeHtml(r.note)}</p>` : ""}
         </div>
         <div class="record-actions">
-          <button type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="编辑 ${record.date} 的记录" title="编辑">✎</button>
-          <button type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="删除 ${record.date} 的记录" title="删除">×</button>
+          <button type="button" data-action="edit" data-id="${escapeHtml(r.id)}">✎</button>
+          <button type="button" data-action="delete" data-id="${escapeHtml(r.id)}">×</button>
         </div>
       </article>
     `;
   }).join("");
-  window.requestAnimationFrame(refreshSongMotions);
 }
 
 function renderAll({ animateCalendar = false, strong = false } = {}) {
   renderStats();
   renderCalendar({ animateStickers: animateCalendar, strong });
-  renderCalendarDetail();
+  renderInsights();
   renderFilters();
   renderHistory();
-  refreshMotionLayout();
-  window.requestAnimationFrame(refreshSongMotions);
+  refreshMarquee();
 }
 
-function resetFormState({ keepDate = true } = {}) {
-  const date = keepDate ? dateInput.value || localDate() : localDate();
-  form.reset();
-  dateInput.value = date;
-  durationInput.value = "60";
-  selectedSkills = new Set(["Lock", "Groove"]);
-  selectedEnergy = 4;
-  editingId = null;
-  editBadge.hidden = true;
-  cancelEditButton.hidden = true;
-  saveButton.setAttribute("aria-label", "保存练习");
-  saveButton.title = "保存练习";
-  renderSkillPicker();
-  renderEnergyPicker();
-  loadSongIntoForm(date);
-}
-
-function beginEdit(id) {
-  const record = records.find((item) => item.id === id);
-  if (!record) return;
-  editingId = record.id;
-  dateInput.value = record.date;
-  durationInput.value = String(record.minutes);
-  selectedSkills = new Set(record.skills);
-  selectedEnergy = record.energy;
-  noteInput.value = record.note || "";
-  editBadge.hidden = false;
-  cancelEditButton.hidden = false;
-  saveButton.setAttribute("aria-label", "保存修改");
-  saveButton.title = "保存修改";
-  selectedCalendarDate = record.date;
-  calendarCursor = monthStart(dateFromIso(record.date));
-  renderSkillPicker();
-  renderEnergyPicker();
-  loadSongIntoForm(record.date);
-  renderCalendar();
-  renderCalendarDetail();
-  switchView("record");
-  showToast("✎ EDIT");
-}
-
-function startNewRecord(date = localDate()) {
-  resetFormState({ keepDate: false });
-  dateInput.value = date;
-  loadSongIntoForm(date);
-  selectedCalendarDate = date;
-  switchView("record");
-}
-
-function removeRecord(id) {
-  const record = records.find((item) => item.id === id);
-  if (!record || !window.confirm(`删除 ${formatDate(record.date)} 的记录吗？`)) return;
-  records = records.filter((item) => item.id !== id);
-  if (editingId === id) resetFormState();
-  saveRecords();
-  renderAll({ animateCalendar: true });
-  showToast("× DELETED");
-}
-
-function showToast(message) {
-  window.clearTimeout(toastTimer);
-  toast.textContent = message;
-  toast.classList.add("show");
-  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 1800);
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]);
-}
-
-function motionEnabled() {
-  return Boolean(window.gsap) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function refreshSongMotions() {
-  if (songUiContext) {
-    songUiContext.revert();
-    songUiContext = null;
-  }
+function refreshMarquee() {
+  if (songUiContext) { songUiContext.revert(); songUiContext = null; }
   if (!motionEnabled()) return;
-
   songUiContext = window.gsap.context(() => {
-    const spinningAlbums = [
-      ...document.querySelectorAll("#heroAlbumStage .hero-vinyl"),
-      ...document.querySelectorAll('.song-preview[data-state="ready"] .song-album'),
-      ...document.querySelectorAll(".day-song-card.live-song .song-album"),
-    ];
-    spinningAlbums.forEach((album, index) => {
-      window.gsap.to(album, {
-        rotation: "+=360",
-        duration: index === 0 ? 9.5 : 7.4,
-        repeat: -1,
-        ease: "none",
-        transformOrigin: "50% 50%",
-        willChange: "transform",
-      });
-    });
-
-    const noteStages = [
-      ...document.querySelectorAll("#heroAlbumStage"),
-      ...document.querySelectorAll('.song-preview[data-state="ready"] .album-motion'),
-      ...document.querySelectorAll(".day-song-card.live-song .album-motion"),
-    ];
-    noteStages.forEach((stage) => {
-      const notes = [...stage.querySelectorAll(".hero-music-notes i, .album-notes i")];
-      const large = stage.id === "heroAlbumStage";
-      notes.forEach((note, index) => {
-        const direction = index % 2 ? 1 : -1;
-        const distance = large ? 74 : 34;
-        const timeline = window.gsap.timeline({ repeat: -1, repeatDelay: large ? 0.35 : 0.5, delay: index * 0.72 });
-        timeline
-          .set(note, { x: 0, y: 8, scale: 0.55, rotation: -12, autoAlpha: 0 })
-          .to(note, { x: direction * distance * 0.28, y: -distance * 0.28, scale: 1, autoAlpha: 1, duration: 0.45, ease: "power2.out" })
-          .to(note, { x: direction * distance * 0.72, y: -distance * 0.72, rotation: direction * 18, duration: 1.12, ease: "sine.inOut" })
-          .to(note, { x: direction * distance, y: -distance, scale: 0.72, autoAlpha: 0, duration: 0.68, ease: "power2.in" });
-      });
-    });
-
     document.querySelectorAll(".marquee-line").forEach((line) => {
-      const track = line.querySelector("[data-marquee], span");
+      const track = line.querySelector("span");
       if (!track) return;
       window.gsap.set(track, { x: 0 });
-      const distance = Math.ceil(track.scrollWidth - line.clientWidth);
-      if (distance <= 3) return;
-      const timeline = window.gsap.timeline({ repeat: -1, repeatDelay: 0.15 });
-      timeline
-        .to(track, { x: 0, duration: 1.25 })
-        .to(track, { x: -distance, duration: Math.max(2.5, distance / 27), ease: "none" })
-        .to(track, { x: -distance, duration: 0.55 })
+      const dist = Math.ceil(track.scrollWidth - line.clientWidth);
+      if (dist <= 4) return;
+      const tl = window.gsap.timeline({ repeat: -1, repeatDelay: 0.3 });
+      tl.to(track, { x: 0, duration: 1.4 })
+        .to(track, { x: -dist, duration: Math.max(2.6, dist / 28), ease: "none" })
+        .to(track, { x: -dist, duration: 0.6 })
         .set(track, { x: 0 });
     });
   }, document.body);
 }
 
-function animatePress(target) {
-  if (!motionEnabled() || !target) return;
-  window.gsap.fromTo(target, { scale: 0.88 }, {
-    scale: 1,
-    duration: 0.52,
-    ease: "elastic.out(1, 0.42)",
-    overwrite: true,
-    clearProps: "transform",
-  });
+/* ===== Form Actions ===== */
+function resetFormState({ keepDate = true } = {}) {
+  const date = keepDate ? dateInput.value || localDate() : localDate();
+  form.reset();
+  dateInput.value = date;
+  durationInput.value = "60";
+  noteInput.value = "";
+  selectedSkills = new Set(["Lock", "Groove"]);
+  selectedEnergy = 4;
+  editingId = null;
+  editBadge.hidden = true;
+  cancelEditButton.hidden = true;
+  saveButtonText.textContent = "LOCK IN";
+  renderSkillPicker();
+  renderEnergyPicker();
+  syncDurationPresets();
+  loadSongIntoForm(date);
 }
 
-function animateMonthHeader(direction = 0) {
-  if (!motionEnabled()) return;
-  const monthTitle = document.querySelector("#calendarMonth");
-  const metrics = document.querySelectorAll(".month-metrics > span");
-  window.gsap.fromTo(monthTitle, {
-    x: direction * 22,
-    autoAlpha: 0,
-  }, {
-    x: 0,
-    autoAlpha: 1,
-    duration: 0.38,
-    ease: "power3.out",
-    overwrite: true,
-  });
-  window.gsap.fromTo(metrics, { y: -9, autoAlpha: 0 }, {
-    y: 0,
-    autoAlpha: 1,
-    duration: 0.42,
-    stagger: 0.055,
-    ease: "back.out(1.7)",
-    overwrite: true,
-  });
+function beginEdit(id) {
+  const r = records.find((x) => x.id === id);
+  if (!r) return;
+  closeDaySheet();
+  editingId = r.id;
+  dateInput.value = r.date;
+  durationInput.value = String(r.minutes);
+  selectedSkills = new Set(r.skills);
+  selectedEnergy = r.energy;
+  noteInput.value = r.note || "";
+  editBadge.hidden = false;
+  cancelEditButton.hidden = false;
+  saveButtonText.textContent = "UPDATE";
+  renderSkillPicker();
+  renderEnergyPicker();
+  syncDurationPresets();
+  loadSongIntoForm(r.date);
+  switchView("record");
+  showToast("✎ 编辑模式");
 }
 
-function stopTodayLiveMotion() {
-  if (!todayLiveContext) return;
-  todayLiveContext.revert();
-  todayLiveContext = null;
+function startNewRecord(date = localDate()) {
+  closeDaySheet();
+  resetFormState({ keepDate: false });
+  dateInput.value = date;
+  loadSongIntoForm(date);
+  switchView("record");
 }
 
-function startTodayLiveMotion() {
-  stopTodayLiveMotion();
-  if (!motionEnabled()) return;
-  const liveDay = calendarGrid.querySelector(".calendar-day.today-live");
-  if (!liveDay) return;
-  const vinyl = liveDay.querySelector(".groove-sticker");
-  const notes = [...liveDay.querySelectorAll(".today-notes i")];
-  if (!vinyl) return;
+async function removeRecord(id) {
+  const r = records.find((x) => x.id === id);
+  if (!r) return;
+  const ok = await openConfirmDialog({ title: "删除练习记录？", body: `删除 ${formatDate(r.date)}（${r.minutes} 分钟）的打卡记录？`, okText: "删除", danger: true });
+  if (!ok) return;
+  records = records.filter((x) => x.id !== id);
+  saveRecords();
+  renderAll({ animateCalendar: true });
+  showToast("× 已删除");
+}
 
-  todayLiveContext = window.gsap.context(() => {
-    window.gsap.set(vinyl, { willChange: "transform", transformOrigin: "50% 50%" });
-    window.gsap.to(vinyl, {
-      rotation: "+=360",
-      duration: 4.2,
-      repeat: -1,
-      ease: "none",
+function showToast(msg) {
+  window.clearTimeout(toastTimer);
+  toast.textContent = msg;
+  toast.classList.add("show");
+  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2000);
+}
+
+function animatePress(el) {
+  if (!motionEnabled() || !el) return;
+  window.gsap.fromTo(el, { scale: 0.9 }, { scale: 1, duration: 0.4, ease: "elastic.out(1, 0.45)", overwrite: true, clearProps: "transform" });
+}
+
+/* ===== Demo Seeder ===== */
+function loadDemoData() {
+  const today = localDate();
+  const sample = [
+    { offset: 0, min: 65, skills: ["Lock", "Point", "Wrist Roll", "Double Lock"], energy: 5, note: "2/4 拍 Lock 定点很干净，118 BPM 跑了 freestyle。", song: { title: "Give Up The Funk", artist: "Parliament", bpm: 112 } },
+    { offset: -1, min: 45, skills: ["Groove", "Scooby Doo", "Up Lock"], energy: 4, note: "重点磨了 Scooby Doo 脚下弹性与 Up Lock 衔接。", song: { title: "Super Freak", artist: "Rick James", bpm: 132 } },
+    { offset: -2, min: 50, skills: ["Stop & Go", "Skeeter Rabbit", "Lock"], energy: 4, note: "Stop & Go 转身收核心接 Skeeter Rabbit 滑步。", song: { title: "Get Down On It", artist: "Kool & The Gang", bpm: 111 } },
+    { offset: -3, min: 35, skills: ["Wrist Roll", "Point", "Pace"], energy: 3, note: "热身 + 基础手腕发力与 Pace 切拍控制。", song: { title: "Le Freak", artist: "CHIC", bpm: 118 } },
+    { offset: -5, min: 80, skills: ["Freestyle", "Groove", "Leo Walk", "Alpha"], energy: 5, note: "和舞友 cypher 了一小时，Leo Walk + Alpha 炸点拉满！", song: { title: "Boogie Wonderland", artist: "Earth, Wind & Fire", bpm: 131 } },
+    { offset: -7, min: 40, skills: ["Lock", "Pimp Walk", "Which-a-Way"], energy: 3, note: "慢速 96 BPM 拆解步法与律动细节。", song: { title: "Flash Light", artist: "Parliament", bpm: 108 } },
+  ];
+  sample.forEach((item) => {
+    const date = shiftDate(today, item.offset);
+    dailySongs[date] = normalizeDailySong({ title: item.song.title, artist: item.song.artist, bpm: item.song.bpm, coverUrl: DEFAULT_ALBUM_COVER, url: "" }, date);
+    records.push({
+      id: createId(), date, minutes: item.min, skills: item.skills, energy: item.energy,
+      songTitle: item.song.title, songArtist: item.song.artist, songCoverUrl: DEFAULT_ALBUM_COVER, songUrl: "", songBpm: item.song.bpm,
+      note: item.note, createdAt: new Date(Date.now() + item.offset * 86400_000).toISOString(),
     });
-    notes.forEach((note, index) => {
-      const drift = index % 2 ? 11 : -9;
-      const noteTimeline = window.gsap.timeline({ repeat: -1, repeatDelay: 0.2, delay: index * 0.68 });
-      noteTimeline
-        .set(note, { x: 0, y: 5, scale: 0.58, rotation: -10, autoAlpha: 0 })
-        .to(note, { x: drift * 0.35, y: -8, scale: 1, rotation: 4, autoAlpha: 1, duration: 0.42, ease: "power2.out" })
-        .to(note, { x: drift, y: -27, rotation: index % 2 ? 17 : -15, duration: 1.18, ease: "sine.inOut" })
-        .to(note, { x: drift * 1.45, y: -43, scale: 0.72, autoAlpha: 0, duration: 0.68, ease: "power2.in" });
-    });
-  }, liveDay);
-}
-
-function animateCalendarStickers({ strong = false } = {}) {
-  if (!motionEnabled()) return;
-  const stickers = [...calendarGrid.querySelectorAll(".groove-sticker")];
-  const sessionCounts = [...calendarGrid.querySelectorAll(".session-count")];
-  const musicMarkers = [...calendarGrid.querySelectorAll(".day-music-marker")];
-  if (!stickers.length) return;
-  const dropDistance = strong ? 210 : 145;
-  const duration = strong ? 1.18 : 0.94;
-  const stagger = { each: strong ? 0.075 : 0.06, from: "random" };
-
-  window.gsap.killTweensOf([...stickers, ...sessionCounts, ...musicMarkers]);
-  window.gsap.set(stickers, { willChange: "transform, opacity", transformOrigin: "50% 50%" });
-  window.gsap.set([...sessionCounts, ...musicMarkers], { willChange: "transform, opacity", transformOrigin: "50% 50%" });
-  calendarDropTimeline = window.gsap.timeline({
-    defaults: { overwrite: "auto" },
-    onComplete: () => {
-      window.gsap.set(stickers, { clearProps: "willChange" });
-      window.gsap.set([...sessionCounts, ...musicMarkers], { clearProps: "willChange" });
-      calendarDropTimeline = null;
-      startTodayLiveMotion();
-    },
   });
-  calendarDropTimeline.fromTo(stickers, {
-    y: (index) => -dropDistance - (index % 3) * 22,
-    scale: strong ? 0.46 : 0.68,
-    autoAlpha: 0,
-  }, {
-    y: 0,
-    scale: 1,
-    autoAlpha: 1,
-    duration,
-    ease: "bounce.out",
-    stagger,
-  }, 0);
-  calendarDropTimeline.fromTo(sessionCounts, {
-    y: (index) => -dropDistance - (index % 2) * 18,
-    scale: 0.55,
-    autoAlpha: 0,
-  }, {
-    y: 0,
-    scale: 1,
-    autoAlpha: 1,
-    duration,
-    ease: "bounce.out",
-    stagger,
-  }, 0.04);
-  calendarDropTimeline.fromTo(musicMarkers, {
-    y: (index) => -dropDistance - (index % 2) * 18,
-    scale: 0.55,
-    autoAlpha: 0,
-  }, {
-    y: 0,
-    scale: 1,
-    autoAlpha: 1,
-    duration,
-    ease: "bounce.out",
-    stagger,
-  }, 0.04);
-  calendarDropTimeline.fromTo(stickers, {
-    rotation: (index) => -250 - (index % 4) * 38,
-  }, {
-    rotation: (index) => 353 + (index % 3) * 4,
-    duration: duration * 0.94,
-    ease: "power3.out",
-    stagger,
-  }, 0);
-  calendarDropTimeline.to(stickers, {
-    scale: 1.1,
-    duration: 0.13,
-    ease: "power1.out",
-    stagger: { each: 0.035, from: "random" },
-  }, `-=${Math.min(0.42, duration * 0.35)}`);
-  calendarDropTimeline.to(stickers, {
-    scale: 1,
-    duration: 0.52,
-    ease: "elastic.out(1, 0.32)",
-    stagger: { each: 0.035, from: "random" },
-  }, "-=0.08");
+  records.sort(sortRecords);
+  saveDailySongs(); saveRecords();
+  selectedCalendarDate = today;
+  calendarCursor = monthStart(new Date());
+  renderAll({ animateCalendar: true, strong: true });
+  playStampCelebration("6 SESSIONS LOADED");
+  window.LockIn3D?.triggerLockBurst?.();
+  haptic([15, 30, 15]);
 }
 
-function animateRenderedCards() {
-  if (!motionEnabled()) return;
-  const cards = historyList.querySelectorAll(".history-card");
-  window.gsap.fromTo(cards, {
-    x: 24,
-    y: 18,
-    rotation: 1.5,
-    autoAlpha: 0,
-  }, {
-    x: 0,
-    y: 0,
-    rotation: 0,
-    autoAlpha: 1,
-    duration: 0.52,
-    stagger: 0.055,
-    ease: "back.out(1.45)",
-    overwrite: true,
-    clearProps: "transform",
-  });
-}
+/* ===== 4-Tab Navigation + Sliding Pill ===== */
+const viewEls = document.querySelectorAll(".view");
+const navItems = document.querySelectorAll(".nav-item");
+const navIndicator = document.querySelector("#navIndicator");
+const VIEW_ORDER = ["calendar", "studio", "record", "history"];
 
-function refreshMotionLayout() {
-  if (!window.ScrollTrigger) return;
-  window.requestAnimationFrame(() => window.ScrollTrigger.refresh());
-}
-
-function openCustomSkillDialog() {
-  customSkillMessage.textContent = "";
-  customSkillInput.value = "";
-  renderCustomSkillList();
-  customSkillDialog.showModal();
-  if (motionEnabled()) {
-    window.gsap.fromTo(customSkillDialog, { y: 52, scale: 0.86, autoAlpha: 0 }, {
-      y: 0,
-      scale: 1,
-      autoAlpha: 1,
-      duration: 0.62,
-      ease: "elastic.out(1, 0.55)",
-      clearProps: "transform,opacity,visibility",
-    });
+function positionNavIndicator(target, immediate = false) {
+  const btn = [...navItems].find((el) => el.dataset.viewTarget === target);
+  if (!btn || !navIndicator) return;
+  const x = btn.offsetLeft - 12;
+  const w = btn.offsetWidth;
+  if (immediate || !motionEnabled()) {
+    navIndicator.style.width = `${w}px`;
+    navIndicator.style.transform = `translateX(${x}px)`;
+  } else {
+    window.gsap.to(navIndicator, { x, width: w, duration: 0.34, ease: "back.out(1.4)", overwrite: true });
   }
-  window.setTimeout(() => customSkillInput.focus(), 70);
 }
 
-function initMotionSystem() {
-  if (!window.gsap) return;
-  if (window.ScrollTrigger) window.gsap.registerPlugin(window.ScrollTrigger);
-  document.documentElement.classList.add("motion-ready");
+function animateTabChoreography(target) {
+  if (!motionEnabled()) return;
+  if (target === "calendar") {
+    window.gsap.fromTo(".quick-stats-ribbon article", { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, stagger: 0.05, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
+  } else if (target === "studio") {
+    window.gsap.fromTo("#studio .compact-card", { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, stagger: 0.06, ease: "power3.out", clearProps: "transform,opacity,visibility" });
+  } else if (target === "record") {
+    window.gsap.fromTo("#skillPicker .skill-chip", { scale: 0.86, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.26, stagger: 0.025, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
+  } else if (target === "history") {
+    window.gsap.fromTo(".kpi-tile", { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.28, stagger: 0.05, ease: "back.out(1.5)", clearProps: "transform,opacity,visibility" });
+    window.gsap.fromTo(".skill-bar-fill", { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.48, stagger: 0.05, ease: "power3.out", clearProps: "transform" });
+  }
+}
 
-  const media = window.gsap.matchMedia();
-  media.add("(prefers-reduced-motion: no-preference)", () => {
-    const intro = window.gsap.timeline({ defaults: { ease: "power3.out" } });
-    intro
-      .from(".app-header", { y: -34, autoAlpha: 0, duration: 0.5 })
-      .from(".eyebrow", { x: -24, autoAlpha: 0, duration: 0.38 }, "-=0.2")
-      .from("#hero-title", { x: -46, autoAlpha: 0, duration: 0.62 }, "-=0.24")
-      .from(".streak-chip", { scale: 0.5, rotation: -8, autoAlpha: 0, duration: 0.56, ease: "back.out(1.8)" }, "-=0.38")
-      .from(".hero-album-stage", { x: 90, scale: 0.35, autoAlpha: 0, duration: 0.9, ease: "elastic.out(1, 0.55)" }, "-=0.58")
-      .from(".quick-stats article", { y: 28, autoAlpha: 0, duration: 0.46, stagger: 0.075 }, "-=0.55")
-      .from(".bottom-nav a", { y: 34, autoAlpha: 0, duration: 0.46, stagger: 0.07 }, "-=0.35");
+function switchView(name, { skipMotion = false } = {}) {
+  const prevIdx = VIEW_ORDER.indexOf(activeView);
+  const nextIdx = VIEW_ORDER.indexOf(name);
+  const target = nextIdx >= 0 ? name : "calendar";
+  const dir = nextIdx >= prevIdx ? 1 : -1;
+  activeView = target;
 
-    if (window.ScrollTrigger) {
-      window.gsap.to(".hero-album-stage", {
-        y: 34,
-        rotation: 9,
-        ease: "none",
-        scrollTrigger: {
-          trigger: ".hero-dashboard",
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.65,
-        },
-      });
-      window.ScrollTrigger.batch(".record-section fieldset, .record-section .note-field, .history-section, .data-dock > *", {
-        once: true,
-        start: "top 88%",
-        batchMax: 4,
-        onEnter: (batch) => window.gsap.fromTo(batch, { y: 34, autoAlpha: 0 }, {
-          y: 0,
-          autoAlpha: 1,
-          duration: 0.62,
-          stagger: 0.08,
-          ease: "power3.out",
-          clearProps: "transform,opacity,visibility",
-        }),
+  viewEls.forEach((el) => {
+    const active = el.dataset.view === target;
+    el.classList.toggle("active", active);
+    if (active && !skipMotion && motionEnabled()) {
+      window.gsap.fromTo(el, { x: dir * 16, autoAlpha: 0.35 }, {
+        x: 0, autoAlpha: 1, duration: 0.26, ease: "power2.out", clearProps: "transform,opacity,visibility",
       });
     }
   });
+  navItems.forEach((item) => item.classList.toggle("active", item.dataset.viewTarget === target));
+  positionNavIndicator(target, skipMotion);
+  window.scrollTo({ top: 0, behavior: "auto" });
+  window.LockIn3D?.setActiveTab?.(target);
+  window.PrismHoloPack?.setVisible?.(target === "studio" && document.querySelector("#studio")?.classList.contains("combo-mode"));
+  if (!skipMotion) animateTabChoreography(target);
+  window.requestAnimationFrame(refreshMarquee);
 }
 
-skillPicker.addEventListener("click", (event) => {
-  const addButton = event.target.closest("button[data-action='add-custom']");
-  if (addButton) {
-    animatePress(addButton);
-    openCustomSkillDialog();
-    return;
+window.addEventListener("resize", () => positionNavIndicator(activeView, true));
+
+/* ===== Native JSON Export / Import ===== */
+async function exportBackupJson() {
+  const fileName = `lock-in-backup-${localDate()}.json`;
+  let customCards = [];
+  try { customCards = JSON.parse(localStorage.getItem("lock-in-custom-cards-v1") || "[]"); } catch {}
+  const content = JSON.stringify({ app: "LOCK IN", version: 6, exportedAt: new Date().toISOString(), customSkills, customCards, dailySongs, records }, null, 2);
+  if (isNativeEnv && mediaStoreSaver?.saveJsonFile) {
+    try {
+      const res = await mediaStoreSaver.saveJsonFile({ content, fileName });
+      haptic(15);
+      showToast(`✓ 已导出到 ${res?.path || "Download/LOCK IN"}`);
+      return;
+    } catch {}
   }
-  const button = event.target.closest("button[data-skill]");
-  if (!button) return;
-  const skill = button.dataset.skill;
-  if (selectedSkills.has(skill)) selectedSkills.delete(skill);
-  else selectedSkills.add(skill);
-  renderSkillPicker();
-  animatePress([...skillPicker.querySelectorAll("button[data-skill]")].find((item) => item.dataset.skill === skill));
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = fileName; a.click();
+  URL.revokeObjectURL(url);
+  showToast("⇩ 已导出 JSON");
+}
+
+/* ===== Event Bindings ===== */
+headerDemoBtn?.addEventListener("click", loadDemoData);
+
+toggleSongDrawerBtn?.addEventListener("click", () => {
+  const open = songExpandArea.hidden;
+  songExpandArea.hidden = !open;
+  toggleSongDrawerBtn.textContent = open ? "▴" : "▾";
+  if (open && motionEnabled()) {
+    window.gsap.fromTo(songExpandArea, { y: -6, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.22 });
+  }
 });
 
-energyPicker.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-energy]");
-  if (!button) return;
-  selectedEnergy = Number(button.dataset.energy);
+durationPresets?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-min]");
+  if (!btn) return;
+  durationInput.value = btn.dataset.min;
+  syncDurationPresets();
+  animatePress(btn);
+  haptic(8);
+});
+durationInput.addEventListener("input", syncDurationPresets);
+
+skillPicker.addEventListener("click", (e) => {
+  const add = e.target.closest("button[data-action='add-custom']");
+  if (add) {
+    customSkillMessage.textContent = "";
+    customSkillInput.value = "";
+    renderCustomSkillList();
+    customSkillDialog.showModal();
+    return;
+  }
+  const btn = e.target.closest("button[data-skill]");
+  if (!btn) return;
+  const s = btn.dataset.skill;
+  if (selectedSkills.has(s)) selectedSkills.delete(s); else selectedSkills.add(s);
+  renderSkillPicker();
+  haptic(8);
+  animatePress([...skillPicker.querySelectorAll("button[data-skill]")].find((i) => i.dataset.skill === s));
+});
+
+energyPicker.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-energy]");
+  if (!btn) return;
+  selectedEnergy = Number(btn.dataset.energy);
   renderEnergyPicker();
+  haptic(10);
   animatePress(energyPicker.querySelector(`[data-energy="${selectedEnergy}"]`));
 });
 
-calendarGrid.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-date]");
-  if (!button) return;
-  animatePress(button);
-  selectedCalendarDate = button.dataset.date;
-  dateInput.value = selectedCalendarDate;
-  renderCalendar();
-  renderCalendarDetail();
+calendarGrid.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-date]");
+  if (!btn) return;
+  animatePress(btn);
+  haptic(10);
+  openDaySheet(btn.dataset.date);
 });
 
-calendarDetail.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-action]");
-  if (!button) return;
-  if (button.dataset.action === "new") startNewRecord(button.dataset.date);
-  if (button.dataset.action === "edit") beginEdit(button.dataset.id);
+calendarDetail.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  if (btn.dataset.action === "new") startNewRecord(btn.dataset.date);
+  if (btn.dataset.action === "edit") beginEdit(btn.dataset.id);
 });
 
-filterRow.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-filter]");
-  if (!button) return;
-  animatePress(button);
-  activeFilter = button.dataset.filter;
+document.querySelector("#skillMatrix")?.addEventListener("click", (e) => {
+  const row = e.target.closest("button[data-cd-skill]");
+  if (!row) return;
+  const skillName = row.dataset.cdSkill;
+  haptic(10);
+  animatePress(row);
+  selectInsightSkill(skillName, { animate: true });
+  window.LockInLab?.playScratchClick?.(true);
+});
+
+document.querySelector("#historySubTabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-sub]");
+  if (!btn) return;
+  const sub = btn.dataset.sub;
+  document.querySelectorAll("#historySubTabs .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  document.querySelectorAll("#history .sub-pane").forEach((p) => {
+    const active = p.dataset.subPane === sub;
+    p.classList.toggle("active", active);
+    if (active && motionEnabled()) {
+      window.gsap.fromTo(p, { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.25, clearProps: "transform,opacity,visibility" });
+    }
+  });
+  if (sub === "insights") window.LockIn3D?.setActiveTab?.("history");
+  haptic(8);
+});
+
+filterRow.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-filter]");
+  if (!btn) return;
+  activeFilter = btn.dataset.filter;
   renderFilters();
   renderHistory();
-  animateRenderedCards();
 });
 
-historyList.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-action]");
-  if (!button) return;
-  if (button.dataset.action === "edit") beginEdit(button.dataset.id);
-  if (button.dataset.action === "delete") removeRecord(button.dataset.id);
+historyList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  if (btn.dataset.action === "edit") beginEdit(btn.dataset.id);
+  if (btn.dataset.action === "delete") removeRecord(btn.dataset.id);
 });
 
-document.querySelector("#prevMonth").addEventListener("click", (event) => {
-  animatePress(event.currentTarget);
+document.querySelector("#prevMonth").addEventListener("click", (e) => {
+  animatePress(e.currentTarget);
   calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
-  selectedCalendarDate = localDate(calendarCursor);
-  renderCalendar({ animateStickers: true, direction: -1 });
-  renderCalendarDetail();
+  renderCalendar({ animateStickers: true });
 });
-
-document.querySelector("#nextMonth").addEventListener("click", (event) => {
-  animatePress(event.currentTarget);
+document.querySelector("#nextMonth").addEventListener("click", (e) => {
+  animatePress(e.currentTarget);
   calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
-  selectedCalendarDate = localDate(calendarCursor);
-  renderCalendar({ animateStickers: true, direction: 1 });
-  renderCalendarDetail();
+  renderCalendar({ animateStickers: true });
 });
-
-document.querySelector("#todayMonth").addEventListener("click", (event) => {
-  animatePress(event.currentTarget);
+document.querySelector("#todayMonth").addEventListener("click", (e) => {
+  animatePress(e.currentTarget);
   calendarCursor = monthStart(new Date());
   selectedCalendarDate = localDate();
-  dateInput.value = selectedCalendarDate;
   renderCalendar({ animateStickers: true });
-  renderCalendarDetail();
 });
 
-customSkillForm.addEventListener("submit", (event) => {
-  event.preventDefault();
+customSkillForm.addEventListener("submit", (e) => {
+  e.preventDefault();
   const name = cleanSkillName(customSkillInput.value);
-  const duplicate = selectableSkills().some((skill) => skill.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-  if (!name) {
-    customSkillMessage.textContent = "请输入元素名称";
-    return;
-  }
-  if (duplicate) {
-    customSkillMessage.textContent = "这个元素已经存在";
-    return;
-  }
-  if (customSkills.length >= CUSTOM_SKILL_LIMIT) {
-    customSkillMessage.textContent = `最多 ${CUSTOM_SKILL_LIMIT} 个`;
-    return;
-  }
-
+  if (!name) { customSkillMessage.textContent = "请输入名称"; return; }
+  if (selectableSkills().some((s) => s.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { customSkillMessage.textContent = "已存在"; return; }
+  if (customSkills.length >= CUSTOM_SKILL_LIMIT) { customSkillMessage.textContent = `最多 ${CUSTOM_SKILL_LIMIT} 个`; return; }
   customSkills.push(name);
   selectedSkills.add(name);
   saveCustomSkills();
   renderSkillPicker();
   renderCustomSkillList();
+  document.getElementById("prismStudioFrame")?.contentWindow?.postMessage({ type: "lockin-sync-skills" }, "*");
   customSkillDialog.close();
-  refreshMotionLayout();
-  showToast(`${CUSTOM_SKILL_ICON} ADDED`);
-  window.requestAnimationFrame(() => animatePress([...skillPicker.querySelectorAll("button[data-skill]")].find((item) => item.dataset.skill === name)));
+  showToast(`✣ 已添加 ${name}`);
 });
 
-customSkillList.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-remove-custom]");
-  if (!button) return;
-  const name = button.dataset.removeCustom;
-  if (!window.confirm(`移除“${name}”吗？历史练习仍会保留。`)) return;
-  customSkills = customSkills.filter((item) => item !== name);
+customSkillList.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-remove-custom]");
+  if (!btn) return;
+  const name = btn.dataset.removeCustom;
+  if (!(await openConfirmDialog({ title: `移除“${name}”？`, body: "历史练习记录中的标签会保留。", okText: "移除" }))) return;
+  customSkills = customSkills.filter((x) => x !== name);
   selectedSkills.delete(name);
-  if (activeFilter === name) activeFilter = ALL_FILTER;
   saveCustomSkills();
   renderCustomSkillList();
   renderSkillPicker();
   renderFilters();
   renderHistory();
-  refreshMotionLayout();
-  showToast("× REMOVED");
+  document.getElementById("prismStudioFrame")?.contentWindow?.postMessage({ type: "lockin-sync-skills" }, "*");
+});
+document.querySelector("#closeCustomSkill").addEventListener("click", () => customSkillDialog.close());
+document.querySelector("#openCardStudioBtn")?.addEventListener("click", () => {
+  const draftName = cleanSkillName(customSkillInput.value);
+  customSkillDialog.close();
+  switchView("studio");
+  window.LockInLab?.openStudioSubTab?.("craft");
+  if (draftName) {
+    window.setTimeout(() => {
+      document.getElementById("prismStudioFrame")?.contentWindow?.postMessage({ type: "lockin-prefill-custom-card", name: draftName }, "*");
+    }, 80);
+  }
 });
 
-document.querySelector("#closeCustomSkill").addEventListener("click", () => customSkillDialog.close());
-
 songUrlInput.addEventListener("input", scheduleSongLookup);
-songTitleInput.addEventListener("input", () => renderSongPreview("auto", "✎ 可手动修正"));
-songArtistInput.addEventListener("input", () => renderSongPreview("auto", "✎ 可手动修正"));
+songTitleInput.addEventListener("input", () => renderSongPreview("auto", "✎ 手动编辑中"));
+songArtistInput.addEventListener("input", () => renderSongPreview("auto", "✎ 手动编辑中"));
 dateInput.addEventListener("change", () => loadSongIntoForm(dateInput.value));
 cancelEditButton.addEventListener("click", () => resetFormState());
 
-document.addEventListener("error", (event) => {
-  const image = event.target;
-  if (!(image instanceof HTMLImageElement) || image.dataset.fallbackApplied === "true") return;
-  if (image.matches("[data-album-cover], #songCover")) {
-    image.dataset.fallbackApplied = "true";
-    image.src = DEFAULT_ALBUM_COVER;
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.dataset.fallbackApplied !== "true" && img.matches("[data-album-cover], #songCover")) {
+    img.dataset.fallbackApplied = "true";
+    img.src = DEFAULT_ALBUM_COVER;
   }
 }, true);
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
   const minutes = Number(durationInput.value);
   const bpm = songBpmInput.value ? Number(songBpmInput.value) : null;
-  let rawSongUrl = songUrlInput.value.trim();
-  let songUrl = normalizeNeteaseUrl(rawSongUrl);
+  let rawUrl = songUrlInput.value.trim();
+  let songUrl = normalizeNeteaseUrl(rawUrl);
 
-  if (!selectedSkills.size) {
-    formMessage.textContent = "至少选一个动作";
-    return;
-  }
-  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) {
-    formMessage.textContent = "时长需为 5–480 分钟";
-    return;
-  }
-  if (bpm !== null && (!Number.isInteger(bpm) || bpm < 40 || bpm > 240)) {
-    formMessage.textContent = "BPM 需为 40–240";
-    return;
-  }
-  if (rawSongUrl && !songUrl) {
-    formMessage.textContent = "请粘贴网易云分享链接";
-    songUrlInput.focus();
-    return;
-  }
+  if (!selectedSkills.size) { formMessage.textContent = "请至少选择一个动作"; return; }
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) { formMessage.textContent = "时长需为 5–480 分钟"; return; }
+  if (bpm !== null && (!Number.isInteger(bpm) || bpm < 40 || bpm > 240)) { formMessage.textContent = "BPM 需为 40–240"; return; }
+  if (rawUrl && !songUrl) { formMessage.textContent = "请粘贴有效的网易云链接"; return; }
+
   window.clearTimeout(songLookupTimer);
   if (songUrl && songPreview.dataset.state === "loading") {
     await recognizeSongLink();
-    rawSongUrl = songUrlInput.value.trim();
-    songUrl = normalizeNeteaseUrl(rawSongUrl);
+    rawUrl = songUrlInput.value.trim();
+    songUrl = normalizeNeteaseUrl(rawUrl);
   }
 
   const dailySong = buildDailySongFromForm(dateInput.value);
-
-  const previous = editingId ? records.find((record) => record.id === editingId) : null;
+  const prev = editingId ? records.find((r) => r.id === editingId) : null;
   const record = {
-    id: previous?.id || createId(),
-    date: dateInput.value,
-    minutes,
-    skills: [...selectedSkills],
-    energy: selectedEnergy,
-    songTitle: dailySong?.title || "",
-    songArtist: dailySong?.artist || "",
-    songCoverUrl: dailySong?.coverUrl || "",
-    songUrl: dailySong?.url || songUrl,
-    songBpm: dailySong?.bpm || bpm,
-    note: noteInput.value.trim().slice(0, 300),
-    createdAt: previous?.createdAt || new Date().toISOString(),
-    updatedAt: previous ? new Date().toISOString() : undefined,
+    id: prev?.id || createId(), date: dateInput.value, minutes, skills: [...selectedSkills], energy: selectedEnergy,
+    songTitle: dailySong?.title || "", songArtist: dailySong?.artist || "", songCoverUrl: dailySong?.coverUrl || "",
+    songUrl: dailySong?.url || songUrl, songBpm: dailySong?.bpm || bpm, note: noteInput.value.trim().slice(0, 300),
+    createdAt: prev?.createdAt || new Date().toISOString(), updatedAt: prev ? new Date().toISOString() : undefined,
   };
 
-  records = previous ? records.map((item) => item.id === previous.id ? record : item) : [record, ...records];
+  records = prev ? records.map((x) => (x.id === prev.id ? record : x)) : [record, ...records];
   records.sort(sortRecords);
-  if (dailySong) dailySongs[record.date] = dailySong;
-  else delete dailySongs[record.date];
+  if (dailySong) dailySongs[record.date] = dailySong; else delete dailySongs[record.date];
   saveDailySongs();
   syncLegacySongFields(record.date);
+
   selectedCalendarDate = record.date;
   calendarCursor = monthStart(dateFromIso(record.date));
-  justStampedDate = record.date;
-  const wasEditing = Boolean(previous);
+  const wasEdit = Boolean(prev);
   resetFormState({ keepDate: true });
   dateInput.value = record.date;
   formMessage.textContent = "";
+
+  switchView("calendar");
   renderAll({ animateCalendar: true, strong: true });
-  animateRenderedCards();
-  showToast(wasEditing ? "✓ UPDATED" : "✓ LOCKED");
-  window.setTimeout(() => { justStampedDate = null; }, 900);
+  playStampCelebration(wasEdit ? "SESSION UPDATED" : `${record.minutes} MIN · ${record.skills[0].toUpperCase()}`);
+  window.LockIn3D?.triggerLockBurst?.();
+  haptic([18, 30, 22]);
 });
 
-document.querySelector("#exportButton").addEventListener("click", () => {
-  const content = JSON.stringify({ app: "LOCK IN", version: 4, exportedAt: new Date().toISOString(), customSkills, dailySongs, records }, null, 2);
-  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `lock-in-backup-${localDate()}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-  showToast("⇩ EXPORTED");
-});
-
-document.querySelector("#importInput").addEventListener("change", async (event) => {
-  const file = event.target.files?.[0];
+document.querySelector("#exportButton").addEventListener("click", exportBackupJson);
+document.querySelector("#importInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
   if (!file) return;
   try {
-    const imported = JSON.parse(await file.text());
-    const incoming = Array.isArray(imported) ? imported : imported.records;
+    const imp = JSON.parse(await file.text());
+    const incoming = Array.isArray(imp) ? imp : imp.records;
     if (!Array.isArray(incoming) || !incoming.every(isRecord)) throw new Error("invalid");
-    const importedCustom = Array.isArray(imported.customSkills) ? imported.customSkills : [];
-    const discoveredCustom = incoming.flatMap((record) => record.skills).filter((name) => !SKILLS.some((skill) => skill.name === name));
-    const candidates = [...customSkills, ...importedCustom, ...discoveredCustom]
-      .filter((name) => typeof name === "string")
-      .map(cleanSkillName)
-      .filter(Boolean);
-    const uniqueCustom = [];
-    candidates.forEach((name) => {
-      if (!SKILLS.some((skill) => skill.name.toLocaleLowerCase() === name.toLocaleLowerCase()) && !uniqueCustom.some((skill) => skill.toLocaleLowerCase() === name.toLocaleLowerCase())) uniqueCustom.push(name);
-    });
-    customSkills = uniqueCustom.slice(0, CUSTOM_SKILL_LIMIT);
-    saveCustomSkills();
-    if (imported.dailySongs && typeof imported.dailySongs === "object" && !Array.isArray(imported.dailySongs)) {
-      Object.entries(imported.dailySongs).forEach(([date, song]) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-        const normalizedSong = normalizeDailySong(song, date);
-        if (!normalizedSong) return;
-        if (!dailySongs[date] || normalizedSong.updatedAt > dailySongs[date].updatedAt) dailySongs[date] = normalizedSong;
+    const ids = new Set(records.map((r) => r.id));
+    const additions = incoming.filter((r) => !ids.has(r.id)).map(normalizeRecord);
+    records = [...records, ...additions].sort(sortRecords);
+    if (imp.dailySongs && typeof imp.dailySongs === "object") {
+      Object.entries(imp.dailySongs).forEach(([d, s]) => {
+        const n = normalizeDailySong(s, d);
+        if (n) dailySongs[d] = n;
       });
     }
-    const existingIds = new Set(records.map((record) => record.id));
-    const additions = incoming.filter((record) => !existingIds.has(record.id)).map(normalizeRecord);
-    records = [...records, ...additions].sort(sortRecords);
-    additions.forEach((record) => {
-      if (dailySongs[record.date] || (!record.songTitle && !record.songUrl)) return;
-      const migratedSong = normalizeDailySong({ title: record.songTitle, artist: record.songArtist, coverUrl: record.songCoverUrl, url: record.songUrl, bpm: record.songBpm }, record.date);
-      if (migratedSong) dailySongs[record.date] = migratedSong;
-    });
-    records = records.map((record) => {
-      const song = dailySongFor(record.date);
-      return song ? { ...record, songTitle: song.title, songArtist: song.artist, songCoverUrl: song.coverUrl, songUrl: song.url, songBpm: song.bpm } : record;
-    });
-    saveDailySongs();
-    saveRecords();
-    renderSkillPicker();
+    if (Array.isArray(imp.customCards)) {
+      try { localStorage.setItem("lock-in-custom-cards-v1", JSON.stringify(imp.customCards.slice(0, 20))); } catch {}
+      document.getElementById("prismPackFrame")?.contentWindow?.postMessage({ type: "lockin-reload-pool" }, "*");
+      document.getElementById("prismStudioFrame")?.contentWindow?.postMessage({ type: "lockin-sync-skills" }, "*");
+    }
+    saveDailySongs(); saveRecords();
     renderAll({ animateCalendar: true });
-    animateRenderedCards();
-    showToast(additions.length ? `⇧ ${additions.length}` : "✓ SYNCED");
-  } catch {
-    showToast("! INVALID FILE");
-  } finally {
-    event.target.value = "";
-  }
+    showToast(additions.length ? `⇧ 导入 ${additions.length} 条记录` : "✓ 数据已是最新");
+  } catch { showToast("! 备份文件无效"); }
+  finally { e.target.value = ""; }
 });
 
-const viewEls = document.querySelectorAll(".view");
-const navItems = document.querySelectorAll(".nav-item");
-const VIEW_MAP = { calendar: "calendar", record: "record", gallery: "gallery", history: "history" };
-
-// 切换底部导航对应的视图（不刷新页面）
-function switchView(name) {
-  const target = VIEW_MAP[name] || "calendar";
-  let switched = false;
-  viewEls.forEach((el) => {
-    const isActive = el.dataset.view === target;
-    el.classList.toggle("active", isActive);
-    if (isActive) switched = true;
-  });
-  navItems.forEach((item) => item.classList.toggle("active", item.dataset.viewTarget === target));
-  // 视图切换后滚动到顶部并刷新 ScrollTrigger（hidden 布局无法触发的动画重新计算）
-  window.scrollTo({ top: 0, behavior: "auto" });
-  refreshMotionLayout();
-  window.requestAnimationFrame(refreshSongMotions);
-  return switched ? target : null;
-}
-
-document.querySelector(".bottom-nav").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-view-target]");
-  if (!button) return;
-  animatePress(button);
-  switchView(button.dataset.viewTarget);
+document.querySelector(".bottom-nav").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-view-target]");
+  if (!btn) return;
+  haptic(8);
+  animatePress(btn);
+  switchView(btn.dataset.viewTarget);
+});
+document.addEventListener("click", (e) => {
+  const ctrl = e.target.closest("[data-view-target]");
+  if (!ctrl || ctrl.closest(".bottom-nav")) return;
+  if (ctrl.tagName === "A") e.preventDefault();
+  haptic(8);
+  switchView(ctrl.dataset.viewTarget);
 });
 
-// 顶部品牌栏里的日历快捷键
-document.querySelector('.header-actions [data-view-target="calendar"]').addEventListener("click", (event) => {
-  event.preventDefault();
-  animatePress(event.currentTarget);
-  switchView("calendar");
-});
-
-// 全局兜底：任何带 data-view-target 的元素（如轨迹空态里的"＋"）点击都切换到对应视图
-document.addEventListener("click", (event) => {
-  const control = event.target.closest("[data-view-target]");
-  if (!control) return;
-  const alreadyHandled = control.closest(".bottom-nav") || control.closest(".header-actions");
-  if (alreadyHandled) return;
-  if (control.tagName === "A") event.preventDefault();
-  animatePress(control);
-  switchView(control.dataset.viewTarget);
-});
-
-document.querySelector(".data-dock").addEventListener("click", (event) => {
-  const control = event.target.closest("button, label");
-  if (control) animatePress(control);
-});
-
-/* ===== 相册（照片画廊）===== */
-const PHOTOS_KEY = "lock-in-photos-v1";
-const PHOTOS_DIR = "photos";
-
-const _cap = window.Capacitor;
-// 桌面浏览器调试时的 Capacitor 兼容保护：原生插件不存在时优雅降级，
-// 仅影响相册（拍照/文件/存相册）功能，其余界面可正常预览与编辑。
-const nativeCap = _cap && _cap.Plugins ? _cap.Plugins : {};
-const cameraPlugin = nativeCap.Camera;
-const filesystemPlugin = nativeCap.Filesystem;
-const mediaStoreSaver = nativeCap.MediaStoreSaver;
-const isNativeEnv = Boolean(_cap && _cap.isNativePlatform && _cap.isNativePlatform());
-
-const photoGridEl = document.querySelector("#galleryGrid");
-const photoEmptyEl = document.querySelector("#galleryEmpty");
-const photoPreviewDialogEl = document.querySelector("#photoPreviewDialog");
-const photoPreviewImgEl = document.querySelector("#photoPreviewImg");
-
-let photos = loadPhotos();
-let previewingPhoto = null;
-
-function loadPhotos() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(PHOTOS_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((p) => p && typeof p.path === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function savePhotos() {
-  localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
-}
-
-function photoSrc(record) {
-  if (!filesystemPlugin || !_cap) return Promise.resolve("");
-  return filesystemPlugin.getUri({ path: record.path, directory: "DATA" })
-    .then((res) => _cap.convertFileSrc(res.uri))
-    .catch(() => "");
-}
-
-function renderPhotoGrid() {
-  photoEmptyEl.hidden = photos.length > 0;
-  photoGridEl.innerHTML = "";
-  const sorted = [...photos].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-  sorted.forEach((record) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "photo-card";
-    card.setAttribute("aria-label", "查看照片");
-    const img = document.createElement("img");
-    img.alt = "照片";
-    img.loading = "lazy";
-    photoSrc(record).then((uri) => { if (img.isConnected) img.src = uri; }).catch(() => undefined);
-    card.appendChild(img);
-    card.addEventListener("click", () => openPhotoPreview(record));
-    photoGridEl.appendChild(card);
-  });
-}
-
-function openPhotoPreview(record) {
-  previewingPhoto = record;
-  photoPreviewImgEl.removeAttribute("src");
-  photoSrc(record).then((uri) => { photoPreviewImgEl.src = uri; }).catch(() => undefined);
-  photoPreviewDialogEl.showModal();
-}
-
-async function ingestPhoto(source) {
-  if (!cameraPlugin || !filesystemPlugin) {
-    showToast("! 拍照功能需在 Android 上使用");
-    return;
-  }
-  console.log("[gallery] ingest start, source=", source);
-  try {
-    const photo = await cameraPlugin.getPhoto({
-      source: source, // "camera" | "photos"
-      resultType: "base64",
-      quality: 88,
-      correctOrientation: true,
-      width: 1600,
-      saveToGallery: false,
+window.addEventListener("message", (e) => {
+  if (!e.data || typeof e.data !== "object") return;
+  if (e.data.type === "lockin-apply-combo" && Array.isArray(e.data.skills) && e.data.skills.length) {
+    window.LockInApp?.prefillFromLab?.({
+      minutes: null,
+      bpm: window.LockInLab?.getBpm?.() || 112,
+      skills: e.data.skills,
     });
-    console.log("[gallery] getPhoto resolved, keys=", Object.keys(photo || {}));
-    // Capacitor 7 在 resultType "base64" 时返回 base64String（旧版本才是 base64），做兼容
-    const b64 = (photo && (photo.base64String || photo.base64 || photo.data)) || "";
-    if (!b64) { console.log("[gallery] abort: no base64"); return; }
-    const name = `img_${Date.now()}.jpg`;
-    const path = `${PHOTOS_DIR}/${name}`;
-    console.log("[gallery] writing to", path, "b64len=", b64.length);
-    await filesystemPlugin.writeFile({ path, data: b64, directory: "DATA", recursive: true });
-    console.log("[gallery] writeFile OK");
-    const record = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), path, createdAt: new Date().toISOString() };
-    photos.unshift(record);
-    savePhotos();
-    renderPhotoGrid();
-    console.log("[gallery] rendered, count=", photos.length);
-    showToast("✓ 已加入相册");
-  } catch (err) {
-    const msg = err && (err.message || String(err));
-    console.log("[gallery] CAPTURE ERROR:", msg);
-    if (/cancel|abort|dismissed|user/i.test(msg || "")) return;
-    showToast("! 操作失败");
+  } else if (e.data.type === "lockin-custom-cards-updated") {
+    const addedName = cleanSkillName(e.data.cardName || "");
+    if ((e.data.action === "add" || e.data.action === "update") && addedName) {
+      const exists = selectableSkills().some((s) => s.name.toLocaleLowerCase() === addedName.toLocaleLowerCase());
+      if (!exists && customSkills.length < CUSTOM_SKILL_LIMIT) {
+        customSkills.push(addedName);
+        saveCustomSkills();
+        renderSkillPicker();
+        renderFilters();
+        renderInsights();
+      }
+    }
+    document.getElementById("prismPackFrame")?.contentWindow?.postMessage({ type: "lockin-reload-pool" }, "*");
   }
-}
+});
 
-async function savePhotoToGallery() {
-  if (!filesystemPlugin || !mediaStoreSaver) { showToast("! 暂不支持"); return; }
-  if (!previewingPhoto) return;
-  try {
-    const file = await filesystemPlugin.readFile({ path: previewingPhoto.path, directory: "DATA" });
-    const name = previewingPhoto.path.split("/").pop();
-    await mediaStoreSaver.saveImage({ data: file.data || "data:image/jpeg;base64,", mimeType: "image/jpeg", fileName: name });
-    showToast("✓ 已存到系统相册");
-  } catch {
-    showToast("! 保存失败");
-  }
-}
+window.LockInApp = {
+  getSelectableSkills: selectableSkills,
+  sync3D: sync3DStage,
+  prefillFromLab({ minutes, bpm, skills }) {
+    resetFormState({ keepDate: false });
+    if (minutes) durationInput.value = String(minutes);
+    if (bpm) songBpmInput.value = String(bpm);
+    if (Array.isArray(skills) && skills.length) { selectedSkills = new Set(skills); renderSkillPicker(); }
+    syncDurationPresets();
+    switchView("record");
+    showToast("✓ 已从 Funk Lab 带入");
+  },
+};
 
-async function deletePhoto() {
-  if (!previewingPhoto) return;
-  if (!filesystemPlugin) { photos = []; previewingPhoto = null; photoPreviewDialogEl.close(); renderPhotoGrid(); return; }
-  try { await filesystemPlugin.deleteFile({ path: previewingPhoto.path, directory: "DATA" }); } catch { /* 已删 */ }
-  photos = photos.filter((p) => p.id !== previewingPhoto.id);
-  savePhotos();
-  previewingPhoto = null;
-  photoPreviewDialogEl.close();
-  renderPhotoGrid();
-}
-
-function bindGalleryControls() {
-  document.querySelector("#galleryCamera").addEventListener("click", () => ingestPhoto("camera"));
-  document.querySelector("#galleryPick").addEventListener("click", () => ingestPhoto("photos"));
-  document.querySelector("#closePhotoPreview").addEventListener("click", () => photoPreviewDialogEl.close());
-  document.querySelector("#photoSaveToGallery").addEventListener("click", savePhotoToGallery);
-  document.querySelector("#photoDelete").addEventListener("click", deletePhoto);
-  photoPreviewDialogEl.addEventListener("click", (e) => { if (e.target === photoPreviewDialogEl) photoPreviewDialogEl.close(); });
-}
-
+/* ===== Boot ===== */
 renderSkillPicker();
 renderEnergyPicker();
+syncDurationPresets();
 loadSongIntoForm(dateInput.value);
 renderAll({ animateCalendar: true });
-initMotionSystem();
-
-bindGalleryControls();
-renderPhotoGrid();
-
-// 初始化时选中"日历"视图（同步底部导航高亮）
-switchView("calendar");
+switchView("calendar", { skipMotion: true });
